@@ -1,0 +1,17 @@
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace RoadMan.Models
+{
+    public class QuestionnaireAnswer
+    {
+        [Key]
+        public int Id { get; set; }
+
+        [Required]
+        public string Text { get; set; } = string.Empty;
+
+        public int QuestionnaireId { get; set; }
+
+        public Questionnaire Questionnaire { get; set; } = null!;
+    }
+}
