@@ -52,26 +52,26 @@ builder.Services.AddSwaggerGen(options =>
         In = ParameterLocation.Header,
         Description = "Enter your JWT key"
     });
-    options.AddSecurityDefinition("oauth2", new OpenApiSecurityScheme
-    {
-        Name = "Authorization",
-        Type = SecuritySchemeType.OAuth2,
-        Scheme = "oauth2",
-        In = ParameterLocation.Header,
-        Flows = new OpenApiOAuthFlows
-        {
-            AuthorizationCode = new OpenApiOAuthFlow
-            {
-                AuthorizationUrl = new Uri("https://accounts.google.com/o/oauth2/v2/auth"),
-                TokenUrl = new Uri("https://oauth2.googleapis.com/token"),
-                Scopes = new Dictionary<string, string> {
-                    { "openid", "OpenID" },
-                    { "profile", "Profile" },
-                    { "email", "Email" }
-                }
-            }
-        }
-    });
+    //options.AddSecurityDefinition("oauth2", new OpenApiSecurityScheme
+    //{
+    //    Name = "Authorization",
+    //    Type = SecuritySchemeType.OAuth2,
+    //    Scheme = "oauth2",
+    //    In = ParameterLocation.Header,
+    //    Flows = new OpenApiOAuthFlows
+    //    {
+    //        AuthorizationCode = new OpenApiOAuthFlow
+    //        {
+    //            AuthorizationUrl = new Uri("https://accounts.google.com/o/oauth2/v2/auth"),
+    //            TokenUrl = new Uri("https://oauth2.googleapis.com/token"),
+    //            Scopes = new Dictionary<string, string> {
+    //                { "openid", "OpenID" },
+    //                { "profile", "Profile" },
+    //                { "email", "Email" }
+    //            }
+    //        }
+    //    }
+    //});
     options.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
         {
@@ -109,18 +109,18 @@ builder.Services
         IssuerSigningKey = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
     };
-})
-         .AddGoogle(options =>
-         {
-             options.ClientId = builder.Configuration["Google:ClientId"]!;
-             options.ClientSecret = builder.Configuration["Google:ClientSecret"]!;
-             options.CallbackPath = "/api/accounts/google-callback";
+    //})
+    //         .AddGoogle(options =>
+    //         {
+    //             options.ClientId = builder.Configuration["Google:ClientId"]!;
+    //             options.ClientSecret = builder.Configuration["Google:ClientSecret"]!;
+    //             options.CallbackPath = "/api/accounts/google-callback";
 
-             // Add these scopes
-             options.Scope.Add("openid");
-             options.Scope.Add("profile");
-             options.Scope.Add("email");
-         });
+    //             // Add these scopes
+    //             options.Scope.Add("openid");
+    //             options.Scope.Add("profile");
+    //             options.Scope.Add("email");
+});
 // Add CORS policy
 builder.Services.AddCors(options =>
 {
@@ -151,11 +151,11 @@ if (app.Environment.IsDevelopment())
         c.SwaggerEndpoint("/swagger/v1/swagger.json", "RoadMan API v1");
 
         // OAuth configuration
-        c.OAuthClientId(builder.Configuration["Google:ClientId"]!);
-        c.OAuthClientSecret(builder.Configuration["Google:ClientSecret"]!);
-        c.OAuthUsePkce(); // Enable PKCE
-        c.OAuthScopeSeparator(" "); // Use space-separated scopes
-        c.OAuth2RedirectUrl("https://localhost:7127/swagger/oauth2-redirect.html");
+        //c.OAuthClientId(builder.Configuration["Google:ClientId"]!);
+        //c.OAuthClientSecret(builder.Configuration["Google:ClientSecret"]!);
+        //c.OAuthUsePkce(); // Enable PKCE
+        //c.OAuthScopeSeparator(" "); // Use space-separated scopes
+        //c.OAuth2RedirectUrl("https://localhost:7127/swagger/oauth2-redirect.html");
     });
 }
 

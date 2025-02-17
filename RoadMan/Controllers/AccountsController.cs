@@ -1,7 +1,5 @@
-﻿using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
+﻿using Mailjet.Client;
+using Mailjet.Client.TransactionalEmails;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Authorization;
@@ -10,70 +8,180 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using RoadMan.Dtos;
 using RoadMan.Models;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 
 [Route("api/[controller]")]
 [ApiController]
 public class AccountsController(
     ApplicationDbContext context,
     IConfiguration configuration,
-    IHttpClientFactory httpClientFactory ) : ControllerBase
+    IHttpClientFactory httpClientFactory
+    ) : ControllerBase
 {
     #region Regular Authentication
 
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterDto model)
     {
-        if (await context.Users.AnyAsync(u => u.Email == model.Email))
-            return BadRequest("Email already exists");
-
-        CreatePasswordHash(model.Password, out byte[] hash, out byte[] salt);
-
-        var user = new User
+        try
         {
-            Name = model.Name,
-            Email = model.Email,
-            PasswordHash = hash,
-            PasswordSalt = salt,
-            Photo = model.Photo,
-            DateOfBirth = model.DateOfBirth
-        };
+            if (await context.Users.AnyAsync(u => u.Email == model.Email))
+                return BadRequest("Email already exists");
 
-        context.Users.Add(user);
-        await context.SaveChangesAsync();
+            var user = new User
+            {
+                Name = model.Name,
+                Email = model.Email,
+                Photo = model.Photo,
+                DateOfBirth = model.DateOfBirth,
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.Password)
+            };
 
-        return Ok(CreateToken(user));
+            context.Users.Add(user);
+            await context.SaveChangesAsync();
+
+            var token = GenerateJwtToken(user);
+            var refreshToken = await GenerateRefreshTokenAsync(user);
+
+            return Ok(new { Token = token, RefreshToken = refreshToken });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginDto model)
     {
-        var user = await context.Users.FirstOrDefaultAsync(u => u.Email == model.Email);
+        try
+        {
+            var user = await context.Users.SingleOrDefaultAsync(u => u.Email == model.Email);
 
-        if (user == null || !VerifyPasswordHash(model.Password, user.PasswordHash, user.PasswordSalt))
-            return Unauthorized("Invalid UserName or Password");
+            if (user == null || !BCrypt.Net.BCrypt.Verify(model.Password, user.PasswordHash))
+                return Unauthorized("Invalid UserName or Password");
 
-        return Ok(CreateToken(user));
+            var token = GenerateJwtToken(user);
+            var refreshToken = await GenerateRefreshTokenAsync(user);
+
+            return Ok(new { Token = token, RefreshToken = refreshToken });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    [HttpPost("refresh-token")]
+    public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenDto model)
+    {
+        try
+        {
+            var principal = GetPrincipalFromExpiredToken(model.AccessToken);
+            var userId = int.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+            var user = await context.Users.FindAsync(userId);
+            if (user == null || user.RefreshToken != model.RefreshToken || user.RefreshTokenExpiry < DateTime.UtcNow)
+                return BadRequest("Invalid refresh token");
+
+            var newToken = GenerateJwtToken(user);
+            var refreshToken = await GenerateRefreshTokenAsync(user);
+
+            return Ok(new { Token = newToken, RefreshToken = refreshToken });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
     [Authorize]
     [HttpPost("change-password")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto model)
     {
-        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var user = await context.Users.FindAsync(userId);
+        try
+        {
+            var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var user = await context.Users.FindAsync(userId);
 
-        if (user == null || !VerifyPasswordHash(model.OldPassword, user.PasswordHash, user.PasswordSalt))
-            return Unauthorized("Invalid password");
+            if (user == null || !BCrypt.Net.BCrypt.Verify(model.OldPassword, user.PasswordHash))
+                return BadRequest("Invalid old password");
 
-        CreatePasswordHash(model.NewPassword, out byte[] hash, out byte[] salt);
-        user.PasswordHash = hash;
-        user.PasswordSalt = salt;
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.NewPassword);
+            await context.SaveChangesAsync();
 
-        await context.SaveChangesAsync();
-        return Ok("Password changed successfully");
+            return Ok("Password changed successfully");
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
-    #endregion
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgetPasswordDto model)
+    {
+        try
+        {
+            var user = await context.Users.SingleOrDefaultAsync(u => u.Email == model.Email);
+            if (user == null)
+                return BadRequest("User not found");
+
+            var otp = RandomNumberGenerator.GetInt32(1000000).ToString("D6");
+
+            user.PasswordResetOTP = otp;
+            user.PasswordResetOTPExpiry = DateTime.UtcNow.AddMinutes(10);
+            await context.SaveChangesAsync();
+
+            var client = new MailjetClient(configuration["Mailjet:ApiKey"], configuration["Mailjet:ApiSecret"]);
+
+            // construct your email with builder
+            var email = new TransactionalEmailBuilder()
+                   .WithFrom(new SendContact("hazem.aldriny@gmail.com"))
+                   .WithTo(new SendContact(model.Email))
+                   .WithSubject("Password Reset OTP")
+                   .WithHtmlPart($"Please use this OTP: '{otp}' To reset your password")
+                   .Build();
+
+            // invoke API to send email
+            var response = await client.SendTransactionalEmailAsync(email);
+
+            if (response.Messages.Length == 0 || response.Messages.All(c => c.Status != "success"))
+                return BadRequest("Mail Error");
+
+            return Ok("Reest mail sent Successfully");
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword(ResetPasswordDto model)
+    {
+        var user = await context.Users
+            .SingleOrDefaultAsync(u =>
+                u.Email == model.Email
+                && u.PasswordResetOTP == model.OTP
+                && u.RefreshTokenExpiry > DateTime.UtcNow);
+
+        if (user == null)
+            return BadRequest("Invalid reset OTP");
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.NewPassword);
+        user.PasswordResetOTP = null;
+        user.RefreshTokenExpiry = null;
+
+        await context.SaveChangesAsync();
+
+        return Ok("Password reset successfully");
+    }
+
+    #endregion Regular Authentication
 
     #region Google Authentication
 
@@ -115,29 +223,26 @@ public class AccountsController(
             await context.SaveChangesAsync();
         }
 
-        return Ok(CreateToken(user));
+        return Ok(GenerateJwtToken(user));
     }
 
-    #endregion
+    #endregion Google Authentication
 
     #region JWT Helpers
 
-    private string CreateToken(User user)
+    private string GenerateJwtToken(User user)
     {
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.UserID.ToString()),
             new(ClaimTypes.Name, user.Name),
-            new(ClaimTypes.Email, user.Email),
-            new("photo", user.Photo)
+            new(ClaimTypes.Email, user.Email)
         };
 
         // Add roles if you have them
         // claims.AddRange(user.Roles.Select(role => new Claim(ClaimTypes.Role, role)));
 
-        var key = new SymmetricSecurityKey(
-            Encoding.UTF8.GetBytes(configuration["Jwt:Key"]!));
-
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration["Jwt:Key"]!));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha512Signature);
 
         var token = new JwtSecurityToken(
@@ -151,29 +256,33 @@ public class AccountsController(
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    #endregion
-
-    #region Password Helpers
-
-    private static void CreatePasswordHash(string password, out byte[] hash, out byte[] salt)
+    private async Task<string> GenerateRefreshTokenAsync(User user)
     {
-        using var hmac = new HMACSHA512();
-        salt = hmac.Key;
-        hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(password));
+        user.RefreshToken = Guid.NewGuid().ToString();
+        user.RefreshTokenExpiry = DateTime.UtcNow.AddDays(1);
+        await context.SaveChangesAsync();
+        return user.RefreshToken;
     }
 
-    private static bool VerifyPasswordHash(string password, byte[] hash, byte[] salt)
+    private ClaimsPrincipal GetPrincipalFromExpiredToken(string token)
     {
-        using var hmac = new HMACSHA512(salt);
-        var computedHash = hmac.ComputeHash(Encoding.UTF8.GetBytes(password));
-        return computedHash.SequenceEqual(hash);
+        var tokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateAudience = false,
+            ValidateIssuer = false,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration["Jwt:Key"]!)),
+            ValidateLifetime = false
+        };
+
+        var tokenHandler = new JwtSecurityTokenHandler();
+        var principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out var securityToken);
+        if (securityToken is not JwtSecurityToken jwtSecurityToken ||
+            !jwtSecurityToken.Header.Alg.Equals(SecurityAlgorithms.HmacSha256, StringComparison.InvariantCultureIgnoreCase))
+            throw new SecurityTokenException("Invalid token");
+
+        return principal;
     }
 
-    #endregion
+    #endregion JWT Helpers
 }
-
-#region DTO Classes
-
-
-
-#endregion

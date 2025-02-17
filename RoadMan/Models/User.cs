@@ -1,5 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
-using RoadMan.Models;
+﻿using RoadMan.Models;
 using System.ComponentModel.DataAnnotations;
 
 public class User
@@ -9,24 +8,32 @@ public class User
 
     [Required]
     [StringLength(100)]
-    public string Name { get; set; }
+    public string Name { get; set; } = string.Empty;
 
     [Required]
     [EmailAddress]
     [StringLength(255)]
-    public string Email { get; set; }
+    public string Email { get; set; } = string.Empty;
 
-    public byte[] PasswordHash { get; set; }
-    public byte[] PasswordSalt { get; set; } 
+    public string PasswordHash { get; set; } = string.Empty;
+    public string? RefreshToken { get; set; }
+    public DateTime? RefreshTokenExpiry { get; set; }
+
+    [StringLength(6)]
+    public string? PasswordResetOTP { get; set; }
+
+    public DateTime? PasswordResetOTPExpiry { get; set; }
+
+    public string? GoogleId { get; set; }
 
     [Required]
-    public string Photo { get; set; }
+    public string Photo { get; set; } = string.Empty;
 
     public DateTime DateOfBirth { get; set; }
-    public string? GoogleId { get; set; } //  لحسابات Google
 
     // Navigation Properties
     public Progress Progress { get; set; }
+
     public Recommendation Recommendation { get; set; }
     public ICollection<UserJob> UserJobs { get; set; }
     public ICollection<UserTrack> UserTracks { get; set; }
