@@ -61,8 +61,11 @@ public class AccountsController(
         {
             var user = await context.Users.SingleOrDefaultAsync(u => u.Email == model.Email);
 
-            if (user == null || !BCrypt.Net.BCrypt.Verify(model.Password, user.PasswordHash))
-                return Unauthorized("Invalid UserName or Password");
+             if (user == null)
+                return Unauthorized("Invalid UserName");
+            else if (!BCrypt.Net.BCrypt.Verify(model.Password, user.PasswordHash))
+                return Unauthorized("Invalid Password");
+            
 
             var token = GenerateJwtToken(user);
             var refreshToken = await GenerateRefreshTokenAsync(user);
@@ -75,6 +78,31 @@ public class AccountsController(
         }
     }
 
+    [Authorize]
+    [HttpPost("sign-out")]
+    public async Task<IActionResult> SignOut()
+    {
+        try
+        {
+            var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var user = await context.Users.FindAsync(userId);
+
+            if (user == null)
+                return BadRequest("User not found");
+
+            // Invalidate the refresh token
+            user.RefreshToken = null;
+            user.RefreshTokenExpiry = null;
+
+            await context.SaveChangesAsync();
+
+            return Ok("Signed out successfully");
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
     [HttpPost("refresh-token")]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenDto model)
     {
@@ -188,9 +216,11 @@ public class AccountsController(
     [HttpGet("google-login")]
     public IActionResult GoogleLogin()
     {
-        var properties = new AuthenticationProperties { RedirectUri = "/api/accounts/google-callback" };
+        var redirectUri = Url.Action("GoogleCallback", "Accounts", null, Request.Scheme);
+        var properties = new AuthenticationProperties { RedirectUri = redirectUri };
         return Challenge(properties, GoogleDefaults.AuthenticationScheme);
     }
+
 
     [HttpGet("google-callback")]
     public async Task<IActionResult> GoogleCallback()
@@ -206,6 +236,9 @@ public class AccountsController(
         var email = claims.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value;
         var googleId = claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value;
 
+        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(googleId))
+            return BadRequest("Email or Google ID not provided by Google.");
+
         var user = await context.Users
             .FirstOrDefaultAsync(u => u.GoogleId == googleId || u.Email == email);
 
@@ -214,7 +247,7 @@ public class AccountsController(
             user = new User
             {
                 Name = claims.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value ?? "Google User",
-                Email = email!,
+                Email = email,
                 GoogleId = googleId,
                 Photo = claims.FirstOrDefault(c => c.Type == "picture")?.Value ?? ""
             };
@@ -223,9 +256,9 @@ public class AccountsController(
             await context.SaveChangesAsync();
         }
 
-        return Ok(GenerateJwtToken(user));
+        var token = GenerateJwtToken(user);
+        return Ok(new { Token = token });
     }
-
     #endregion Google Authentication
 
     #region JWT Helpers

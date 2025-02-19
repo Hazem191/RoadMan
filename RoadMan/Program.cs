@@ -52,26 +52,26 @@ builder.Services.AddSwaggerGen(options =>
         In = ParameterLocation.Header,
         Description = "Enter your JWT key"
     });
-    //options.AddSecurityDefinition("oauth2", new OpenApiSecurityScheme
-    //{
-    //    Name = "Authorization",
-    //    Type = SecuritySchemeType.OAuth2,
-    //    Scheme = "oauth2",
-    //    In = ParameterLocation.Header,
-    //    Flows = new OpenApiOAuthFlows
-    //    {
-    //        AuthorizationCode = new OpenApiOAuthFlow
-    //        {
-    //            AuthorizationUrl = new Uri("https://accounts.google.com/o/oauth2/v2/auth"),
-    //            TokenUrl = new Uri("https://oauth2.googleapis.com/token"),
-    //            Scopes = new Dictionary<string, string> {
-    //                { "openid", "OpenID" },
-    //                { "profile", "Profile" },
-    //                { "email", "Email" }
-    //            }
-    //        }
-    //    }
-    //});
+    options.AddSecurityDefinition("oauth2", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.OAuth2,
+        Scheme = "oauth2",
+        In = ParameterLocation.Header,
+        Flows = new OpenApiOAuthFlows
+        {
+            AuthorizationCode = new OpenApiOAuthFlow
+            {
+                AuthorizationUrl = new Uri("https://accounts.google.com/o/oauth2/v2/auth"),
+                TokenUrl = new Uri("https://oauth2.googleapis.com/token"),
+                Scopes = new Dictionary<string, string> {
+                    { "openid", "OpenID" },
+                    { "profile", "Profile" },
+                    { "email", "Email" }
+                }
+            }
+        }
+    });
     options.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
         {
