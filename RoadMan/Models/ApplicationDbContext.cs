@@ -10,13 +10,16 @@ namespace RoadMan.Models
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            // تكوين المفاتيح المركبة
+            base.OnModelCreating(modelBuilder);
+
+            // ✅ تكوين المفاتيح المركبة
             modelBuilder.Entity<UserJob>().HasKey(uj => new { uj.UserID, uj.JobID });
             modelBuilder.Entity<ServiceTrack>().HasKey(st => new { st.ServiceID, st.TrackID });
             modelBuilder.Entity<UserTrack>().HasKey(ut => new { ut.UserID, ut.TrackID });
             modelBuilder.Entity<ServiceJob>().HasKey(sj => new { sj.ServiceID, sj.JobID });
 
-            // تكوين العلاقات
+            // ✅ العلاقات بين الكيانات المختلفة
+
             // 1. UserJob
             modelBuilder.Entity<UserJob>()
                 .HasOne(uj => uj.User)
@@ -43,7 +46,9 @@ namespace RoadMan.Models
             modelBuilder.Entity<UserTrack>()
                 .HasOne(ut => ut.User)
                 .WithMany(u => u.UserTracks)
-                .HasForeignKey(ut => ut.UserID);
+                .HasForeignKey(ut => ut.UserID)
+                .OnDelete(DeleteBehavior.Cascade); // إضافة الحذف التلقائي
+
 
             modelBuilder.Entity<UserTrack>()
                 .HasOne(ut => ut.Track)
@@ -67,39 +72,38 @@ namespace RoadMan.Models
                 .WithOne(p => p.User)
                 .HasForeignKey<Progress>(p => p.UserID);
 
-            modelBuilder.Entity<User>()
-               .HasIndex(u => u.Email)
-               .IsUnique();
-
-            // 6. Admin ↔ Notifications (واحد-لكثير)
-            modelBuilder.Entity<Notification>()
-                .HasOne(n => n.Admin)
-                .WithMany(a => a.Notifications)
-                .HasForeignKey(n => n.AdminID);
-
-            // 7. User ↔ Notifications (واحد-لكثير)
-            modelBuilder.Entity<Notification>()
-                .HasOne(n => n.User)
-                .WithMany(u => u.Notifications)
-                .HasForeignKey(n => n.UserID);
-
-            //8. User ↔ Recommendation (واحد-لواحد)
+            // 6. User ↔ Recommendation (واحد-لواحد)
             modelBuilder.Entity<User>()
                 .HasOne(u => u.Recommendation)
                 .WithOne(r => r.User)
-                .HasForeignKey<Recommendation>(r => r.UserID);
+                .HasForeignKey<Recommendation>(r => r.UserID)
+                .OnDelete(DeleteBehavior.Cascade); // عند حذف المستخدم، تحذف التوصية
 
-            // الفهارس
+            // 7. Recommendation ↔ Track (واحد-لواحد اختياري)
+            modelBuilder.Entity<Recommendation>()
+                .HasOne(r => r.Track)
+                .WithMany()
+                .HasForeignKey(r => r.TrackId)
+                .OnDelete(DeleteBehavior.SetNull); // عند حذف التراك، تبقى التوصية لكن TrackId يصبح null
+
+            // 8. Recommendation ↔ Job (واحد-لواحد اختياري)
+            modelBuilder.Entity<Recommendation>()
+                .HasOne(r => r.Job)
+                .WithMany()
+                .HasForeignKey(r => r.JobId)
+                .OnDelete(DeleteBehavior.SetNull); // عند حذف الوظيفة، تبقى التوصية لكن JobId يصبح null
+
+            // ✅ الفهارس
             modelBuilder.Entity<User>()
                 .HasIndex(u => u.Email)
                 .IsUnique();
 
-            // القيم الافتراضية
+            // ✅ القيم الافتراضية
             modelBuilder.Entity<Notification>()
                 .Property(n => n.Timestamp)
                 .HasDefaultValueSql("GETDATE()");
 
-            // Define relationships using Fluent API
+            // ✅ العلاقات بين Questionnaire والـ Answers
             modelBuilder.Entity<Questionnaire>()
                 .HasMany(q => q.QuestionnaireAnswers)
                 .WithOne(qa => qa.Questionnaire)
@@ -125,6 +129,7 @@ namespace RoadMan.Models
                 .OnDelete(DeleteBehavior.NoAction); // Disable cascade delete for UserQuestionnaireAnswer -> User
         }
 
+        // ✅ DbSets
         public DbSet<Admin> Admins { get; set; }
         public DbSet<Job> Jobs { get; set; }
         public DbSet<UserJob> UserJobs { get; set; }

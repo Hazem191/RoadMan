@@ -149,30 +149,6 @@ namespace RoadMan.Migrations
                     b.ToTable("Progresses");
                 });
 
-            modelBuilder.Entity("Recommendation", b =>
-                {
-                    b.Property<int>("RecommendationID")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RecommendationID"));
-
-                    b.Property<string>("Content")
-                        .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
-
-                    b.Property<int>("UserID")
-                        .HasColumnType("int");
-
-                    b.HasKey("RecommendationID");
-
-                    b.HasIndex("UserID")
-                        .IsUnique();
-
-                    b.ToTable("Recommendations");
-                });
-
             modelBuilder.Entity("RoadMan.Models.Questionnaire", b =>
                 {
                     b.Property<int>("Id")
@@ -212,6 +188,42 @@ namespace RoadMan.Migrations
                     b.ToTable("QuestionnaireAnswers");
                 });
 
+            modelBuilder.Entity("RoadMan.Models.Recommendation", b =>
+                {
+                    b.Property<int>("RecommendationID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RecommendationID"));
+
+                    b.Property<string>("AiResponse")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("JobId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TrackId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserID")
+                        .HasColumnType("int");
+
+                    b.HasKey("RecommendationID");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("TrackId");
+
+                    b.HasIndex("UserID")
+                        .IsUnique();
+
+                    b.ToTable("Recommendations");
+                });
+
             modelBuilder.Entity("RoadMan.Models.ServiceJob", b =>
                 {
                     b.Property<int>("ServiceID")
@@ -242,7 +254,11 @@ namespace RoadMan.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("QuestionnaireAnswerId")
+                    b.Property<string>("AnswerText")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("QuestionnaireAnswerId")
                         .HasColumnType("int");
 
                     b.Property<int>("QuestionnaireId")
@@ -271,7 +287,6 @@ namespace RoadMan.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("ContentDetails")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("UserID", "TrackID");
@@ -356,7 +371,8 @@ namespace RoadMan.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("PasswordResetOTP")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(6)
+                        .HasColumnType("nvarchar(6)");
 
                     b.Property<DateTime?>("PasswordResetOTPExpiry")
                         .HasColumnType("datetime2");
@@ -432,17 +448,6 @@ namespace RoadMan.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Recommendation", b =>
-                {
-                    b.HasOne("User", "User")
-                        .WithOne("Recommendation")
-                        .HasForeignKey("Recommendation", "UserID")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("User");
-                });
-
             modelBuilder.Entity("RoadMan.Models.QuestionnaireAnswer", b =>
                 {
                     b.HasOne("RoadMan.Models.Questionnaire", "Questionnaire")
@@ -452,6 +457,31 @@ namespace RoadMan.Migrations
                         .IsRequired();
 
                     b.Navigation("Questionnaire");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.Recommendation", b =>
+                {
+                    b.HasOne("Job", "Job")
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Track", "Track")
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("User", "User")
+                        .WithOne("Recommendation")
+                        .HasForeignKey("RoadMan.Models.Recommendation", "UserID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Job");
+
+                    b.Navigation("Track");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("RoadMan.Models.ServiceJob", b =>
@@ -478,8 +508,7 @@ namespace RoadMan.Migrations
                     b.HasOne("RoadMan.Models.QuestionnaireAnswer", "QuestionnaireAnswer")
                         .WithMany()
                         .HasForeignKey("QuestionnaireAnswerId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("RoadMan.Models.Questionnaire", "Questionnaire")
                         .WithMany()

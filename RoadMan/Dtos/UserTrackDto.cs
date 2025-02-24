@@ -2,6 +2,8 @@
 {
     public class UserTrackDto
     {
-        public string ContentDetails { get; set; }
+        public int UserID { get; set; }
+        public int TrackID { get; set; }
+        public string? ContentDetails { get; set; } 
     }
 }

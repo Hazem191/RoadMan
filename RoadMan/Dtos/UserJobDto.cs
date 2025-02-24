@@ -4,9 +4,9 @@ namespace RoadMan.Dtos
 {
     public class UserJobDto
     {
-        [StringLength(50)]
+        public int UserID { get; set; }
+        public int JobID { get; set; }
         public string ApplicationStatus { get; set; }
-
         public DateTime ApplicationDate { get; set; }
     }
 }

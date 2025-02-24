@@ -11,7 +11,11 @@ namespace RoadMan.Models
 
         public int QuestionnaireId { get; set; }
 
-        public int QuestionnaireAnswerId { get; set; }
+        // تخزين الإجابة النصية
+        public string AnswerText { get; set; } = string.Empty;
+
+        // تخزين ID الإجابة المختارة
+        public int? QuestionnaireAnswerId { get; set; }
         public User User { get; set; } = null!;
         public Questionnaire Questionnaire { get; set; } = null!;
         public QuestionnaireAnswer QuestionnaireAnswer { get; set; } = null!;

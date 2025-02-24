@@ -1,17 +1,31 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System;
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
-public class Recommendation
+namespace RoadMan.Models
 {
-    [Key]
-    public int RecommendationID { get; set; }
+    public class Recommendation
+    {
+        [Key]
+        public int RecommendationID { get; set; } 
 
-    [Required]
-    public int UserID { get; set; }
+        [Required]
+        public int UserID { get; set; }
 
-    [Required]
-    [StringLength(2000)]
-    public string Content { get; set; }
+        [ForeignKey("Track")]
+        public int? TrackId { get; set; } // يمكن أن يكون المسار اختياريًا
 
-    // Navigation Property
-    public User User { get; set; }
+        [ForeignKey("Job")]
+        public int? JobId { get; set; } // يمكن أن يكون الوظيفة اختيارية
+
+        [Required]
+        public string AiResponse { get; set; } = string.Empty;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        // ✅ العلاقات مع الجداول الأخرى
+        public User User { get; set; } = null!;
+        public Track? Track { get; set; }
+        public Job? Job { get; set; }
+    }
 }

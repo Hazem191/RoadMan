@@ -8,12 +8,13 @@ public class Job
 
     [Required]
     [StringLength(100)]
-    public string Name { get; set; }
+    public string Name { get; set; } = string.Empty;
 
     [StringLength(500)]
-    public string Description { get; set; }
+    public string Description { get; set; } = string.Empty;
 
     // Navigation Properties
-    public ICollection<UserJob> UserJobs { get; set; }
-    public ICollection<ServiceJob> ServiceJobs { get; set; }
+    public ICollection<UserJob> UserJobs { get; set; } = new List<UserJob>();
+
+    public ICollection<ServiceJob> ServiceJobs { get; set; } = new List<ServiceJob>();
 }

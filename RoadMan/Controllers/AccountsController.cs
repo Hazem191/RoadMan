@@ -1,6 +1,7 @@
 ﻿using Mailjet.Client;
 using Mailjet.Client.TransactionalEmails;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -61,11 +62,10 @@ public class AccountsController(
         {
             var user = await context.Users.SingleOrDefaultAsync(u => u.Email == model.Email);
 
-             if (user == null)
+            if (user == null)
                 return Unauthorized("Invalid UserName");
             else if (!BCrypt.Net.BCrypt.Verify(model.Password, user.PasswordHash))
                 return Unauthorized("Invalid Password");
-            
 
             var token = GenerateJwtToken(user);
             var refreshToken = await GenerateRefreshTokenAsync(user);
@@ -103,6 +103,7 @@ public class AccountsController(
             return BadRequest(ex.Message);
         }
     }
+
     [HttpPost("refresh-token")]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenDto model)
     {
@@ -132,11 +133,22 @@ public class AccountsController(
     {
         try
         {
-            var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            var user = await context.Users.FindAsync(userId);
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userIdClaim))
+            {
+                return BadRequest("User ID claim is missing.");
+            }
 
-            if (user == null || !BCrypt.Net.BCrypt.Verify(model.OldPassword, user.PasswordHash))
-                return BadRequest("Invalid old password");
+            var user = await context.Users.FindAsync(userIdClaim);
+            if (user == null)
+            {
+                return BadRequest("User not found.");
+            }
+
+            if (!BCrypt.Net.BCrypt.Verify(model.OldPassword, user.PasswordHash))
+            {
+                return BadRequest("Invalid old password.");
+            }
 
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.NewPassword);
             await context.SaveChangesAsync();
@@ -145,7 +157,8 @@ public class AccountsController(
         }
         catch (Exception ex)
         {
-            return BadRequest(ex.Message);
+            Console.WriteLine($"Error: {ex.Message}");
+            return BadRequest("An error occurred while changing the password.");
         }
     }
 
@@ -214,51 +227,40 @@ public class AccountsController(
     #region Google Authentication
 
     [HttpGet("google-login")]
-    public IActionResult GoogleLogin()
+    public IActionResult Login()
     {
-        var redirectUri = Url.Action("GoogleCallback", "Accounts", null, Request.Scheme);
-        var properties = new AuthenticationProperties { RedirectUri = redirectUri };
-        return Challenge(properties, GoogleDefaults.AuthenticationScheme);
+        var authenticationProperties = new AuthenticationProperties
+        {
+            RedirectUri = Url.Action("GoogleCallback")
+        };
+        return Challenge(authenticationProperties, GoogleDefaults.AuthenticationScheme);
     }
-
 
     [HttpGet("google-callback")]
     public async Task<IActionResult> GoogleCallback()
     {
-        var result = await HttpContext.AuthenticateAsync(GoogleDefaults.AuthenticationScheme);
-        if (!result.Succeeded)
-            return BadRequest("Google authentication failed");
+        var authenticateResult = await HttpContext.AuthenticateAsync(GoogleDefaults.AuthenticationScheme);
 
-        var claims = result.Principal.Identities
-            .FirstOrDefault()?
-            .Claims.ToList();
-
-        var email = claims.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value;
-        var googleId = claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value;
-
-        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(googleId))
-            return BadRequest("Email or Google ID not provided by Google.");
-
-        var user = await context.Users
-            .FirstOrDefaultAsync(u => u.GoogleId == googleId || u.Email == email);
-
-        if (user == null)
+        if (!authenticateResult.Succeeded)
         {
-            user = new User
-            {
-                Name = claims.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value ?? "Google User",
-                Email = email,
-                GoogleId = googleId,
-                Photo = claims.FirstOrDefault(c => c.Type == "picture")?.Value ?? ""
-            };
-
-            context.Users.Add(user);
-            await context.SaveChangesAsync();
+            // Log the error for debugging
+            Console.WriteLine($"Authentication failed: {authenticateResult.Failure?.Message}");
+            return BadRequest("Google authentication failed.");
         }
 
-        var token = GenerateJwtToken(user);
+        var claims = authenticateResult.Principal?.Identities.FirstOrDefault()?.Claims
+            .Select(c => new { c.Type, c.Value }).ToList();
+
+        var email = claims?.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value;
+
+        if (string.IsNullOrEmpty(email))
+            return BadRequest("Google authentication failed.");
+
+        var token = GenerateJwtTokenEmail(email);
+
         return Ok(new { Token = token });
     }
+
     #endregion Google Authentication
 
     #region JWT Helpers
@@ -266,14 +268,11 @@ public class AccountsController(
     private string GenerateJwtToken(User user)
     {
         var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, user.UserID.ToString()),
-            new(ClaimTypes.Name, user.Name),
-            new(ClaimTypes.Email, user.Email)
-        };
-
-        // Add roles if you have them
-        // claims.AddRange(user.Roles.Select(role => new Claim(ClaimTypes.Role, role)));
+    {
+        new(ClaimTypes.NameIdentifier, user.UserID.ToString()), // المفروض رقم
+        new(ClaimTypes.Name, user.Name),
+        new(ClaimTypes.Email, user.Email)
+    };
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration["Jwt:Key"]!));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha512Signature);
@@ -284,6 +283,25 @@ public class AccountsController(
             claims: claims,
             expires: DateTime.UtcNow.AddMinutes(configuration.GetValue<int>("Jwt:ExpiryInMinutes")),
             signingCredentials: creds
+        );
+        Console.WriteLine($"Generated Token Claims: {string.Join(", ", claims.Select(c => $"{c.Type}: {c.Value}"))}");
+
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    private string GenerateJwtTokenEmail(string email)
+    {
+        var key = Encoding.UTF8.GetBytes(configuration["Jwt:Key"]!);
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.Email, email),
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+        };
+
+        var token = new JwtSecurityToken(
+            claims: claims,
+            expires: DateTime.UtcNow.AddHours(1),
+            signingCredentials: new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256)
         );
 
         return new JwtSecurityTokenHandler().WriteToken(token);

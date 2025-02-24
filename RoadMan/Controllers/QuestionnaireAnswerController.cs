@@ -1,0 +1,43 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using RoadMan.Dtos;
+using RoadMan.Models;
+
+[ApiController]
+[Route("api/[controller]")]
+public class QuestionnaireAnswerController : ControllerBase
+{
+    private readonly ApplicationDbContext _context;
+
+    public QuestionnaireAnswerController(ApplicationDbContext context)
+    {
+        _context = context;
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<QuestionnaireAnswerDTO>>> GetAnswers()
+    {
+        return await _context.QuestionnaireAnswers
+            .Select(qa => new QuestionnaireAnswerDTO
+            {
+                Id = qa.Id,
+                Text = qa.Text,
+                QuestionnaireId = qa.QuestionnaireId
+            })
+            .ToListAsync();
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<QuestionnaireAnswerDTO>> CreateAnswer(QuestionnaireAnswerDTO dto)
+    {
+        var answer = new QuestionnaireAnswer
+        {
+            Text = dto.Text,
+            QuestionnaireId = dto.QuestionnaireId
+        };
+        _context.QuestionnaireAnswers.Add(answer);
+        await _context.SaveChangesAsync();
+
+        return CreatedAtAction(nameof(GetAnswers), new { id = answer.Id }, dto);
+    }
+}
