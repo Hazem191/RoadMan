@@ -1,7 +1,10 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Newtonsoft.Json;
 using RoadMan.Dtos;
 using RoadMan.Models;
+using System.Net.Http.Headers;
+using System.Text;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -14,77 +17,87 @@ public class UserQuestionnaireAnswerController : ControllerBase
         _context = context;
     }
 
-    [HttpGet]
-    public async Task<ActionResult<IEnumerable<UserQuestionnaireAnswerDTO>>> GetUserAnswers()
+    [HttpPost("analyze")]
+    public async Task<IActionResult> AnalyzeAnswers([FromBody] AnalyzeAnswersDto request)
     {
-        var result = await _context.UserQuestionnaireAnswers
-            .Include(c => c.User)
-            .Include(c => c.Questionnaire)
-            .Include(c => c.QuestionnaireAnswer)
-            .Where(c => c.UserId == 1)
-            .Select(item => new UserQuestionnaireAnswerDTO
-            {
+        if (request == null || request.Answers == null || request.Answers.Count == 0)
+            return BadRequest("الإجابات غير موجودة!");
 
-                Id = item.Id,
-                UserId = item.UserId,
-                QuestionnaireId = item.QuestionnaireId,
-                QuestionText = item.Questionnaire.Text,
-                QuestionnaireAnswerId = item.QuestionnaireAnswerId,
-                AnswerText = item.QuestionnaireAnswer.Text,
-            })
-            .ToListAsync();
+        // تكوين الـ Prompt لإرساله للذكاء الاصطناعي
+        string prompt = $"المستخدم أجاب على الأسئلة التالية: {string.Join(", ", request.Answers)}. قم بتحليلها واقترح عليه المسار التعليمي المناسب والوظيفة المناسبة إن وجدت.";
 
+        // استدعاء OpenAI API وتحليل الإجابات
+        var aiResponse = await GetRecommendationsFromAI(prompt);
 
-        //var userAnswers = await _context.UserQuestionnaireAnswers
-        //    .Select(uqa => new UserQuestionnaireAnswerDTO
-        //    {
-        //        Id = uqa.Id,
-        //        UserId = uqa.UserId,
-        //        QuestionnaireId = uqa.QuestionnaireId,
-        //        QuestionnaireAnswerId = uqa.QuestionnaireAnswerId,
-        //        AnswerText = uqa.QuestionnaireAnswer.Text
-        //    })
-        //    .ToListAsync();
+        if (string.IsNullOrEmpty(aiResponse))
+            return BadRequest("لم يتم العثور على توصيات!");
 
-        return result;
-    }
+        // استخراج TrackId و JobId
+        var trackId = await GetTrackIdFromAIResponse(aiResponse);
+        var jobId = await GetJobIdFromAIResponse(aiResponse);
+        var suggestedTrack = ExtractSuggestedTrack(aiResponse);
 
-
-    [HttpPost]
-    public async Task<ActionResult<UserQuestionnaireAnswerDTO>> CreateUserAnswer(UserQuestionnaireAnswerDTO dto)
-    {
-       
-        // جلب نص الإجابة بناءً على الـ ID اللي المستخدم اختاره
-        var answerText = await _context.QuestionnaireAnswers
-            .Where(a => a.Id == dto.QuestionnaireAnswerId)
-            .Select(a => a.Text)
-            .FirstOrDefaultAsync();
-
-        var userAnswer = new UserQuestionnaireAnswer
+        // إنشاء التوصية وحفظها في قاعدة البيانات
+        var recommendation = new Recommendation
         {
-            UserId = dto.UserId,
-            QuestionnaireId = dto.QuestionnaireId,
-            QuestionnaireAnswerId = dto.QuestionnaireAnswerId,
-            AnswerText = answerText
+            UserID = request.UserId,
+            TrackId = trackId,
+            JobId = jobId,
+            AiResponse = aiResponse,
+            SuggestedTrack = suggestedTrack,
+            CreatedAt = DateTime.UtcNow
         };
 
-        _context.UserQuestionnaireAnswers.Add(userAnswer);
+        _context.Recommendations.Add(recommendation);
         await _context.SaveChangesAsync();
 
-        // تجهيز الرد النهائي
-        var response = new UserQuestionnaireAnswerDTO
-        {
-            Id = userAnswer.Id,  // الـ ID اللي اتسجل فعليًا في الداتابيز
-            UserId = userAnswer.UserId,
-            QuestionnaireId = userAnswer.QuestionnaireId,
-            QuestionnaireAnswerId = userAnswer.QuestionnaireAnswerId,
-            AnswerText = answerText // النص المرتبط بالإجابة المختارة
-        };
-
-        return CreatedAtAction(nameof(GetUserAnswers), new { id = userAnswer.Id }, response);
+        return Ok(new { message = "Recommendation generated successfully", recommendation });
     }
 
+    private async Task<string> GetRecommendationsFromAI(string prompt)
+    {
+        using (var httpClient = new HttpClient())
+        {
+            httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "YOUR_OPENAI_API_KEY");
 
+            var requestBody = new
+            {
+                model = "gpt-3.5-turbo",
+                messages = new[]
+                {
+                    new { role = "system", content = "أنت مساعد ذكي متخصص في تحليل المهارات." },
+                    new { role = "user", content = prompt }
+                }
+            };
 
+            var jsonContent = new StringContent(JsonConvert.SerializeObject(requestBody), Encoding.UTF8, "application/json");
+            var response = await httpClient.PostAsync("https://api.openai.com/v1/chat/completions", jsonContent);
 
+            if (!response.IsSuccessStatusCode)
+                return null;
+
+            var responseData = await response.Content.ReadAsStringAsync();
+            var jsonResponse = JsonConvert.DeserializeObject<dynamic>(responseData);
+
+            return jsonResponse.choices[0].message.content.ToString();
+        }
+    }
+
+    private async Task<int?> GetTrackIdFromAIResponse(string aiResponse)
+    {
+        var track = await _context.Tracks.FirstOrDefaultAsync(t => aiResponse.Contains(t.Name));
+        return track?.TrackID;
+    }
+
+    private async Task<int?> GetJobIdFromAIResponse(string aiResponse)
+    {
+        var job = await _context.Jobs.FirstOrDefaultAsync(j => aiResponse.Contains(j.Name));
+        return job?.JobID;
+    }
+
+    private string ExtractSuggestedTrack(string aiResponse)
+    {
+        // استخراج المسار التعليمي كنص مباشر من استجابة الذكاء الاصطناعي
+        return aiResponse.Split('\n').FirstOrDefault();
+    }
 }

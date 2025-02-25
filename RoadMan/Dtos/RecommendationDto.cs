@@ -9,5 +9,7 @@ namespace RoadMan.Dtos
         [Required]
         [StringLength(2000)]
         public string Content { get; set; }
+        public string SuggestedTrack { get; set; } // إضافة المسار المقترح من الذكاء الاصطناعي
+
     }
 }

@@ -20,6 +20,8 @@ namespace RoadMan.Models
 
         [Required]
         public string AiResponse { get; set; } = string.Empty;
+        public string SuggestedTrack { get; set; } = string.Empty;
+
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

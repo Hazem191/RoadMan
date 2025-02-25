@@ -206,6 +206,10 @@ namespace RoadMan.Migrations
                     b.Property<int?>("JobId")
                         .HasColumnType("int");
 
+                    b.Property<string>("SuggestedTrack")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int?>("TrackId")
                         .HasColumnType("int");
 
