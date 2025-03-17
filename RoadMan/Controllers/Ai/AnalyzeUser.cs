@@ -6,6 +6,7 @@ using OpenAI.GPT3.ObjectModels.RequestModels;
 using RoadMan.Dtos.User;
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace RoadMan.Controllers.Ai_Recommendation
@@ -36,25 +37,33 @@ namespace RoadMan.Controllers.Ai_Recommendation
             {
                 var chatRequest = new ChatCompletionCreateRequest
                 {
-                    Model = OpenAI.GPT3.ObjectModels.Models.Gpt_4, // ✅ استخدام GPT-4 لو متاح
+                    Model = OpenAI.GPT3.ObjectModels.Models.Gpt_4,
                     Messages = new List<ChatMessage>
                     {
-                        new ChatMessage("system", "You are an AI assistant helping with user analysis."),
-                        new ChatMessage("user", userInput.Answers) // ✅ إرسال إجابات المستخدم
-                    }
+                        new ChatMessage("system", "You are an AI assistant that evaluates user skills and recommends a structured learning path in JSON format."),
+                        new ChatMessage("user", userInput.Answers)
+                    },
+                    MaxTokens = 500,
+                    Temperature = 0.7f
                 };
 
                 var response = await _openAIService.ChatCompletion.CreateCompletion(chatRequest);
 
                 if (response.Successful)
                 {
-                    _logger.LogInformation($"AI analysis successful for UserID: {userInput.UserID}");
+                    string recommendationJson = response.Choices[0].Message.Content;
 
-                    return Ok(new
+                    try
                     {
-                        userInput.UserID,  // ✅ إرجاع الـ UserID مع التوصية
-                        Recommendation = response.Choices[0].Message.Content
-                    });
+                        var structuredRecommendation = JsonSerializer.Deserialize<object>(recommendationJson);
+                        _logger.LogInformation($"AI recommendation for UserID {userInput.UserID}: {recommendationJson}");
+                        return Ok(new { userInput.UserID, Recommendation = structuredRecommendation });
+                    }
+                    catch (JsonException ex)
+                    {
+                        _logger.LogError($"Failed to parse AI response: {ex.Message}");
+                        return StatusCode(500, new { message = "AI response format is incorrect." });
+                    }
                 }
 
                 _logger.LogError("AI service failed to generate a recommendation.");
