@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace RoadMan.Models.User_Assignments.Quizzes
 {
@@ -8,17 +9,18 @@ namespace RoadMan.Models.User_Assignments.Quizzes
         public int QuestionID { get; set; }
 
         [Required]
-        public string QuestionText { get; set; } // 👈 نص السؤال
+        public string QuestionText { get; set; } = string.Empty; // 👈 نص السؤال
 
-        public string OptionA { get; set; }
-        public string OptionB { get; set; }
-        public string OptionC { get; set; }
-        public string OptionD { get; set; }
+        public string Description { get; set; } = string.Empty; // 👈 وصف إضافي (اختياري)
 
         [Required]
-        public string CorrectAnswer { get; set; } // 👈 الإجابة الصحيحة
+        public List<string> Options { get; set; } = new(); // 👈 قائمة بالاختيارات
 
+        [Required]
+        public int CorrectAnswerIndex { get; set; } // 👈 رقم الإجابة الصحيحة في الـ Options
+
+        [ForeignKey("Quiz")]
         public int QuizID { get; set; }
-        public Quiz Quiz { get; set; }
+        public Quiz Quiz { get; set; } = null!;
     }
 }

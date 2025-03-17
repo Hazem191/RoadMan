@@ -5,7 +5,7 @@ namespace RoadMan.Models.User_Assignments.Assignments
     public class AssignmentProgress
     {
         [Key]
-        public int AssignmentProgressID { get; set; }
+        public int UserAssignmentID { get; set; }
 
         public int UserID { get; set; }
         public User User { get; set; }
@@ -13,7 +13,12 @@ namespace RoadMan.Models.User_Assignments.Assignments
         public int AssignmentID { get; set; }
         public Assignment Assignment { get; set; }
 
-        [Range(0, 100)]
-        public int ProgressPercentage { get; set; } = 0;
+        [Required]
+        public bool IsCompleted { get; set; } = false;
+
+        public DateTime? CompletionDate { get; set; }
+
+        [Required]
+        public string SubmissionStatus { get; set; } = "Not Submitted"; 
     }
 }

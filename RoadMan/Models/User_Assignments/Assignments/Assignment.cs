@@ -15,7 +15,10 @@ namespace RoadMan.Models.User_Assignments.Assignments
         public string Description { get; set; } = string.Empty;
 
         [Required]
-        public DateTime DueDate { get; set; }
+        public string SubmissionUrl { get; set; } = string.Empty; // ✅ رابط تقديم الحل
+
+        [Required]
+        public bool FileUploadRequired { get; set; } = false; // ✅ هل مطلوب رفع ملف؟
 
         public int TrackID { get; set; }
         public Track Track { get; set; }

@@ -17,5 +17,8 @@ namespace RoadMan.Models.User_Assignments.Assignments
         public bool IsCompleted { get; set; } = false;
 
         public DateTime? CompletionDate { get; set; }
+
+        [Required]
+        public string SubmissionStatus { get; set; } = "Not Submitted"; // ✅ توضيح حالة التقديم
     }
 }

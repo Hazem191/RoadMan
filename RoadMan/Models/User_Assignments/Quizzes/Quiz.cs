@@ -1,4 +1,6 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using RoadMan.Models.Ai;
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace RoadMan.Models.User_Assignments.Quizzes
 {
@@ -8,14 +10,18 @@ namespace RoadMan.Models.User_Assignments.Quizzes
         public int QuizID { get; set; }
 
         [Required]
-        public string Title { get; set; }
+        public string Title { get; set; } = string.Empty;
 
-        public int LessonThreshold { get; set; } // 👈 عدد الدروس المطلوبة قبل ظهور الكويز
+        public string Description { get; set; } = string.Empty;
 
-        public int TrackID { get; set; }
-        public Track Track { get; set; }
+        public string Url { get; set; } = string.Empty; // رابط الاختبار
 
-        public ICollection<Question> Questions { get; set; } // 👈 الأسئلة المرتبطة بالكويز
+        public int LessonThreshold { get; set; } // عدد الدروس المطلوبة قبل ظهور الكويز
 
+        [ForeignKey("Recommendation")]
+        public int RecommendationID { get; set; }
+        public Recommendation Recommendation { get; set; } = null!;
+
+        public ICollection<Question> Questions { get; set; } = new List<Question>(); // الأسئلة المرتبطة بالكويز
     }
 }
