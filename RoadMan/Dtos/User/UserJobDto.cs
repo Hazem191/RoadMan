@@ -6,6 +6,7 @@ namespace RoadMan.Dtos.User
     {
         public int UserID { get; set; }
         public int JobID { get; set; }
+        public string JobDetails { get; set; }
         public string ApplicationStatus { get; set; }
         public DateTime ApplicationDate { get; set; }
     }

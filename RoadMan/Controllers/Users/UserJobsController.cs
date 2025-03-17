@@ -1,10 +1,11 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RoadMan.Models;
+using RoadMan.Models.Users;
+using RoadMan.Dtos.User;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using RoadMan.Dtos.User;
 
 namespace RoadMan.Controllers.User
 {
@@ -19,7 +20,7 @@ namespace RoadMan.Controllers.User
             _context = context;
         }
 
-        // Get all user job applications
+        // Get all user jobs
         [HttpGet]
         public async Task<ActionResult<IEnumerable<UserJobDto>>> GetUserJobs()
         {
@@ -28,14 +29,13 @@ namespace RoadMan.Controllers.User
                 {
                     UserID = uj.UserID,
                     JobID = uj.JobID,
-                    ApplicationStatus = uj.ApplicationStatus,
-                    ApplicationDate = uj.ApplicationDate
+                    JobDetails = uj.JobDetails
                 }).ToListAsync();
 
             return Ok(userJobs);
         }
 
-        // Get a specific user job by UserID
+        // Get user jobs by UserID
         [HttpGet("{userId}")]
         public async Task<ActionResult<IEnumerable<UserJobDto>>> GetUserJob(int userId)
         {
@@ -45,81 +45,80 @@ namespace RoadMan.Controllers.User
                 {
                     UserID = uj.UserID,
                     JobID = uj.JobID,
-                    ApplicationStatus = uj.ApplicationStatus,
-                    ApplicationDate = uj.ApplicationDate
+                    JobDetails = uj.JobDetails
                 }).ToListAsync();
 
             if (!userJobs.Any())
-            {
-                return NotFound("No job applications found for this user.");
-            }
+                return NotFound("No jobs found for this user.");
 
             return Ok(userJobs);
         }
 
-        // Apply for a job
+        // Create a new user job
         [HttpPost]
-        public async Task<IActionResult> ApplyForJob([FromBody] UserJobDto userJobDto)
+        public async Task<IActionResult> PostUserJob([FromBody] UserJobDto userJobDto)
         {
             if (userJobDto.UserID <= 0 || userJobDto.JobID <= 0)
-            {
                 return BadRequest("UserID and JobID must be valid.");
-            }
-
-            var existingApplication = await _context.UserJobs
-                .FirstOrDefaultAsync(uj => uj.UserID == userJobDto.UserID && uj.JobID == userJobDto.JobID);
-
-            if (existingApplication != null)
-            {
-                return BadRequest("User has already applied for this job.");
-            }
 
             var userJob = new UserJob
             {
                 UserID = userJobDto.UserID,
                 JobID = userJobDto.JobID,
-                ApplicationStatus = "Pending",
-                ApplicationDate = DateTime.UtcNow
+                JobDetails = $"User {userJobDto.UserID} assigned to Job {userJobDto.JobID}"
             };
 
             _context.UserJobs.Add(userJob);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction(nameof(GetUserJob), new { userId = userJob.UserID }, userJobDto);
+            var resultDto = new UserJobDto
+            {
+                UserID = userJob.UserID,
+                JobID = userJob.JobID,
+                JobDetails = userJob.JobDetails
+            };
+
+            return CreatedAtAction(nameof(GetUserJob), new { userId = userJob.UserID }, resultDto);
         }
 
-        // Update application status
+        // Update an existing user job
         [HttpPut("{userId}/{jobId}")]
-        public async Task<IActionResult> UpdateApplicationStatus(int userId, int jobId, [FromBody] UserJobDto userJobDto)
+        public async Task<IActionResult> PutUserJob(int userId, int jobId, [FromBody] UserJobDto userJobDto)
         {
             var userJob = await _context.UserJobs.FindAsync(userId, jobId);
 
             if (userJob == null)
+                return NotFound($"UserJob {jobId} not found");
+
+            userJob.JobID = userJobDto.JobID;
+            userJob.JobDetails = $"User {userId} assigned to Job {userJobDto.JobID}";
+
+            _context.UserJobs.Update(userJob);
+
+            try
             {
-                return NotFound("User job application not found.");
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                return BadRequest($"Error updating Job: {ex.Message}");
             }
 
-            userJob.ApplicationStatus = userJobDto.ApplicationStatus;
-            _context.UserJobs.Update(userJob);
-            await _context.SaveChangesAsync();
-
-            return Ok("Application status updated successfully.");
+            return Ok($"Job updated successfully to {userJobDto.JobID}");
         }
 
-        // Delete a job application
+        // Delete a user job
         [HttpDelete("{userId}/{jobId}")]
         public async Task<IActionResult> DeleteUserJob(int userId, int jobId)
         {
             var userJob = await _context.UserJobs.FindAsync(userId, jobId);
             if (userJob == null)
-            {
-                return NotFound("User job application not found.");
-            }
+                return NotFound();
 
             _context.UserJobs.Remove(userJob);
             await _context.SaveChangesAsync();
 
-            return Ok("Job application deleted successfully.");
+            return Ok($"Job {jobId} removed successfully");
         }
     }
 }

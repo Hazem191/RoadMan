@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using RoadMan.Models.Ai;
 using RoadMan.Models.Questionnaires;
 using RoadMan.Models.User_Assignments.Assignments;
+using RoadMan.Models.User_Assignments.Quizzes;
 using RoadMan.Models.Users;
 
 namespace RoadMan.Models
@@ -152,6 +153,10 @@ namespace RoadMan.Models
         public DbSet<Assignment> Assignments { get; set; }
         public DbSet<UserAssignment> UserAssignments { get; set; }
         public DbSet<AssignmentProgress> AssignmentProgresses { get; set; }
+        public DbSet<Question> Question { get; set; }
+        public DbSet<Quiz> Quiz { get; set; }
+        public DbSet<QuizProgress> QuizProgress { get; set; }
+
         public DbSet<AppSetting> AppSettings { get; set; }
 
 

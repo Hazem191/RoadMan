@@ -378,6 +378,99 @@ namespace RoadMan.Migrations
                     b.ToTable("UserAssignments");
                 });
 
+            modelBuilder.Entity("RoadMan.Models.User_Assignments.Quizzes.Question", b =>
+                {
+                    b.Property<int>("QuestionID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("QuestionID"));
+
+                    b.Property<string>("CorrectAnswer")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OptionA")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OptionB")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OptionC")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OptionD")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("QuestionText")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("QuizID")
+                        .HasColumnType("int");
+
+                    b.HasKey("QuestionID");
+
+                    b.HasIndex("QuizID");
+
+                    b.ToTable("Question");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.User_Assignments.Quizzes.Quiz", b =>
+                {
+                    b.Property<int>("QuizID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("QuizID"));
+
+                    b.Property<int>("LessonThreshold")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TrackID")
+                        .HasColumnType("int");
+
+                    b.HasKey("QuizID");
+
+                    b.HasIndex("TrackID");
+
+                    b.ToTable("Quiz");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.User_Assignments.Quizzes.QuizProgress", b =>
+                {
+                    b.Property<int>("ProgressID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ProgressID"));
+
+                    b.Property<int>("CompletedLessons")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TrackID")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserID")
+                        .HasColumnType("int");
+
+                    b.HasKey("ProgressID");
+
+                    b.HasIndex("TrackID");
+
+                    b.HasIndex("UserID");
+
+                    b.ToTable("QuizProgress");
+                });
+
             modelBuilder.Entity("RoadMan.Models.Users.UserTrack", b =>
                 {
                     b.Property<int>("UserID")
@@ -647,6 +740,47 @@ namespace RoadMan.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("RoadMan.Models.User_Assignments.Quizzes.Question", b =>
+                {
+                    b.HasOne("RoadMan.Models.User_Assignments.Quizzes.Quiz", "Quiz")
+                        .WithMany("Questions")
+                        .HasForeignKey("QuizID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Quiz");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.User_Assignments.Quizzes.Quiz", b =>
+                {
+                    b.HasOne("Track", "Track")
+                        .WithMany()
+                        .HasForeignKey("TrackID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Track");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.User_Assignments.Quizzes.QuizProgress", b =>
+                {
+                    b.HasOne("Track", "Track")
+                        .WithMany()
+                        .HasForeignKey("TrackID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Track");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("RoadMan.Models.Users.UserTrack", b =>
                 {
                     b.HasOne("Track", "Track")
@@ -703,6 +837,11 @@ namespace RoadMan.Migrations
             modelBuilder.Entity("RoadMan.Models.User_Assignments.Assignments.Assignment", b =>
                 {
                     b.Navigation("UserAssignments");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.User_Assignments.Quizzes.Quiz", b =>
+                {
+                    b.Navigation("Questions");
                 });
 
             modelBuilder.Entity("Track", b =>

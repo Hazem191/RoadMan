@@ -24,7 +24,8 @@ namespace RoadMan.Controllers.User
         [HttpGet]
         public async Task<ActionResult<IEnumerable<UserTrackDto>>> GetUserTracks()
         {
-            var UserTracks = await _context.UserTracks
+            var userTracks = await _context.UserTracks
+                .AsNoTracking()
                 .Select(ut => new UserTrackDto
                 {
                     UserID = ut.UserID,
@@ -32,30 +33,29 @@ namespace RoadMan.Controllers.User
                     ContentDetails = ut.ContentDetails
                 }).ToListAsync();
 
-            return Ok(UserTracks);
+            return Ok(userTracks);
         }
 
         // Get user track by UserID 
         [HttpGet("{userId}")]
-        public async Task<ActionResult<UserTrackDto>> GetUserTrack(int userId)
+        public async Task<ActionResult<IEnumerable<UserTrackDto>>> GetUserTrack(int userId)
         {
-            var UserTrack = await _context.UserTracks
-               .Where(ut => ut.UserID == userId)
-            .Select(ut => new UserTrackDto
-            {
-                UserID = ut.UserID,
-                TrackID = ut.TrackID,
-                ContentDetails = ut.ContentDetails
-            }).ToListAsync();
+            var userTracks = await _context.UserTracks
+                .AsNoTracking()
+                .Where(ut => ut.UserID == userId)
+                .Select(ut => new UserTrackDto
+                {
+                    UserID = ut.UserID,
+                    TrackID = ut.TrackID,
+                    ContentDetails = ut.ContentDetails
+                }).ToListAsync();
 
-            if (UserTrack == null)
+            if (!userTracks.Any())
             {
-                return NotFound("UserTrack not found");
+                return NotFound("No tracks found for this user.");
             }
 
-
-
-            return Ok(UserTrack);
+            return Ok(userTracks);
         }
 
         // Create a new user track
@@ -76,17 +76,9 @@ namespace RoadMan.Controllers.User
 
             _context.UserTracks.Add(userTrack);
             await _context.SaveChangesAsync();
-            var resultDto = new UserTrackDto
-            {
-                UserID = userTrack.UserID,
-                TrackID = userTrack.TrackID,
-                ContentDetails = userTrack.ContentDetails
-            };
 
-            return CreatedAtAction(nameof(GetUserTrack),
-                    new { userId = userTrack.UserID, trackId = userTrack.TrackID }, resultDto);
+            return CreatedAtAction(nameof(GetUserTrack), new { userId = userTrack.UserID }, userTrack);
         }
-
 
         // Update an existing user track
         [HttpPut("{userId}/{trackId}")]
@@ -99,32 +91,14 @@ namespace RoadMan.Controllers.User
                 return NotFound($"UserTrack {trackId} not found");
             }
 
-            // حذف السجل القديم
-            _context.UserTracks.Remove(userTrack);
-            await _context.SaveChangesAsync(); // لازم نحفظ التغييرات بعد الحذف قبل الإضافة
+            userTrack.TrackID = userTrackDto.TrackID;
+            userTrack.ContentDetails = $"User {userId} enrolled in Track {userTrackDto.TrackID}";
 
-            // إنشاء سجل جديد بالقيم المحدثة
-            var newUserTrack = new UserTrack
-            {
-                UserID = userId,
-                TrackID = userTrackDto.TrackID, // تحديث الـ TrackID
-                ContentDetails = $"User {userId} enrolled in Track {userTrackDto.TrackID}" // تحديث القيم الجديدة
-            };
-
-            _context.UserTracks.Add(newUserTrack);
-
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (Exception ex)
-            {
-                return BadRequest($"Error updating Track: {ex.Message}");
-            }
+            _context.UserTracks.Update(userTrack);
+            await _context.SaveChangesAsync();
 
             return Ok($"Track updated successfully to {userTrackDto.TrackID}");
         }
-
 
         // Delete a user track
         [HttpDelete("{userId}/{trackId}")]
