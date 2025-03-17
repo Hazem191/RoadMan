@@ -1,22 +1,33 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using RoadMan.Models.Ai;
+using RoadMan.Models.Questionnaires;
+using RoadMan.Models.User_Assignments.Assignments;
+using RoadMan.Models.Users;
 
 namespace RoadMan.Models
 {
     public class ApplicationDbContext : DbContext
     {
-        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
+        private readonly IConfiguration _configuration;
+
+        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, IConfiguration configuration) : base(options)
         {
+            _configuration = configuration;
+
         }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            
             base.OnModelCreating(modelBuilder);
-
+            var youtubeApiKey = _configuration["AppSettings:YouTubeAPI"];
+            modelBuilder.Entity<AppSetting>().HasData(
+           new AppSetting { Id = 1, Key = "YouTubeAPI", Value = youtubeApiKey }
+             );
             // ✅ تكوين المفاتيح المركبة
             modelBuilder.Entity<UserJob>().HasKey(uj => new { uj.UserID, uj.JobID });
-            modelBuilder.Entity<ServiceTrack>().HasKey(st => new { st.ServiceID, st.TrackID });
             modelBuilder.Entity<UserTrack>().HasKey(ut => new { ut.UserID, ut.TrackID });
-            modelBuilder.Entity<ServiceJob>().HasKey(sj => new { sj.ServiceID, sj.JobID });
 
             // ✅ العلاقات بين الكيانات المختلفة
 
@@ -31,16 +42,6 @@ namespace RoadMan.Models
                 .WithMany(j => j.UserJobs)
                 .HasForeignKey(uj => uj.JobID);
 
-            // 2. ServiceTrack
-            modelBuilder.Entity<ServiceTrack>()
-                .HasOne(st => st.ExternalService)
-                .WithMany(es => es.ServiceTracks)
-                .HasForeignKey(st => st.ServiceID);
-
-            modelBuilder.Entity<ServiceTrack>()
-                .HasOne(st => st.Track)
-                .WithMany(t => t.ServiceTracks)
-                .HasForeignKey(st => st.TrackID);
 
             // 3. UserTrack
             modelBuilder.Entity<UserTrack>()
@@ -48,23 +49,6 @@ namespace RoadMan.Models
                 .WithMany(u => u.UserTracks)
                 .HasForeignKey(ut => ut.UserID)
                 .OnDelete(DeleteBehavior.Cascade); // إضافة الحذف التلقائي
-
-
-            modelBuilder.Entity<UserTrack>()
-                .HasOne(ut => ut.Track)
-                .WithMany(t => t.UserTracks)
-                .HasForeignKey(ut => ut.TrackID);
-
-            // 4. ServiceJob
-            modelBuilder.Entity<ServiceJob>()
-                .HasOne(sj => sj.ExternalService)
-                .WithMany(es => es.ServiceJobs)
-                .HasForeignKey(sj => sj.ServiceID);
-
-            modelBuilder.Entity<ServiceJob>()
-                .HasOne(sj => sj.Job)
-                .WithMany(j => j.ServiceJobs)
-                .HasForeignKey(sj => sj.JobID);
 
             // 5. User ↔ Progress (واحد-لواحد)
             modelBuilder.Entity<User>()
@@ -127,23 +111,49 @@ namespace RoadMan.Models
                 .WithMany()
                 .HasForeignKey(uqa => uqa.UserId)
                 .OnDelete(DeleteBehavior.NoAction); // Disable cascade delete for UserQuestionnaireAnswer -> User
+
+            modelBuilder.Entity<UserAssignment>()
+                .HasOne(ua => ua.User)
+                .WithMany(u => u.UserAssignments)
+                .HasForeignKey(ua => ua.UserID);
+
+            modelBuilder.Entity<UserAssignment>()
+                .HasOne(ua => ua.Assignment)
+                .WithMany(a => a.UserAssignments)
+                .HasForeignKey(ua => ua.AssignmentID);
+
+            modelBuilder.Entity<AssignmentProgress>()
+                .HasOne(ap => ap.User)
+                .WithMany()
+                .HasForeignKey(ap => ap.UserID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<AssignmentProgress>()
+                .HasOne(ap => ap.Assignment)
+                .WithMany()
+                .HasForeignKey(ap => ap.AssignmentID)
+                .OnDelete(DeleteBehavior.Cascade);
+
         }
 
         // ✅ DbSets
         public DbSet<Admin> Admins { get; set; }
         public DbSet<Job> Jobs { get; set; }
         public DbSet<UserJob> UserJobs { get; set; }
-        public DbSet<ServiceJob> ServiceJobs { get; set; }
         public DbSet<Notification> Notifications { get; set; }
         public DbSet<User> Users { get; set; }
         public DbSet<Progress> Progresses { get; set; }
         public DbSet<Recommendation> Recommendations { get; set; }
         public DbSet<UserTrack> UserTracks { get; set; }
-        public DbSet<ExternalService> ExternalServices { get; set; }
         public DbSet<Track> Tracks { get; set; }
-        public DbSet<ServiceTrack> ServiceTracks { get; set; }
         public DbSet<Questionnaire> Questionnaires { get; set; }
         public DbSet<QuestionnaireAnswer> QuestionnaireAnswers { get; set; }
         public DbSet<UserQuestionnaireAnswer> UserQuestionnaireAnswers { get; set; }
+        public DbSet<Assignment> Assignments { get; set; }
+        public DbSet<UserAssignment> UserAssignments { get; set; }
+        public DbSet<AssignmentProgress> AssignmentProgresses { get; set; }
+        public DbSet<AppSetting> AppSettings { get; set; }
+
+
     }
 }

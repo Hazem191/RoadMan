@@ -70,22 +70,22 @@ builder.Services
     .AddAuthentication(options =>
     {
         options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-        options.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+        //options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+        //options.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
     })
-    .AddCookie()
-    .AddGoogle(options =>
-    {
-        options.ClientId = builder.Configuration["GoogleAuth:ClientId"]!;
-        options.ClientSecret = builder.Configuration["GoogleAuth:ClientSecret"]!;
-        options.CallbackPath = "/signin-google";
-        options.SaveTokens = true;
-        options.Events.OnRedirectToAuthorizationEndpoint = context =>
-        {
-            context.Response.Redirect(context.RedirectUri + "&state=custom_state_value");
-            return Task.CompletedTask;
-        };
-    })
+    //.AddCookie()
+    //.AddGoogle(options =>
+    //{
+    //    options.ClientId = builder.Configuration["GoogleAuth:ClientId"]!;
+    //    options.ClientSecret = builder.Configuration["GoogleAuth:ClientSecret"]!;
+    //    options.CallbackPath = "/signin-google";
+    //    options.SaveTokens = true;
+    //    options.Events.OnRedirectToAuthorizationEndpoint = context =>
+    //    {
+    //        context.Response.Redirect(context.RedirectUri + "&state=custom_state_value");
+    //        return Task.CompletedTask;
+    //    };
+    //})
     .AddJwtBearer(options =>
     {
         options.RequireHttpsMetadata = false;
@@ -102,12 +102,12 @@ builder.Services
         };
     });
 
-builder.Services.ConfigureApplicationCookie(options =>
-{
-    options.Cookie.SameSite = SameSiteMode.None;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-    options.Cookie.HttpOnly = true;
-});
+//builder.Services.ConfigureApplicationCookie(options =>
+//{
+//    options.Cookie.SameSite = SameSiteMode.None;
+//    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+//    options.Cookie.HttpOnly = true;
+//});
 
 // Configure CORS
 builder.Services.AddCors(options =>
