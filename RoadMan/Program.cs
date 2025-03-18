@@ -9,6 +9,9 @@ using OpenAI.GPT3.Managers;
 using OpenAI.GPT3;
 using RoadMan.Models;
 using System.Text;
+using RoadMan.Hubs;
+using Hangfire;
+using Microsoft.AspNetCore.SignalR;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
@@ -116,13 +119,22 @@ builder.Services.AddCors(options =>
     {
         policy.AllowAnyOrigin()
               .AllowAnyMethod()
-              .AllowAnyHeader()
-              .WithOrigins("https://localhost:7127", "http://localhost:3000", "https://accounts.google.com");
+              .AllowAnyHeader();
+
+        //.WithOrigins("*");
+        //.WithOrigins("https://localhost:7127", "http://localhost:3000", "https://accounts.google.com");
     });
 });
 
 builder.Services.AddSingleton<IOpenAIService>(_ =>
     new OpenAIService(new OpenAiOptions { ApiKey = builder.Configuration["OpenAI:ApiKey"]! }));
+
+builder.Services.AddSignalR();
+
+builder.Services.AddHangfire(config => config.UseSqlServerStorage(ConnectionString));
+builder.Services.AddHangfireServer();
+
+builder.Services.AddSingleton<NotificationService>();
 
 var app = builder.Build();
 
@@ -136,11 +148,28 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+app.UseCors("AllowAll");
+
 app.UseHttpsRedirection();
 app.UseRouting();
-app.UseCors("AllowAll");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+
+// Map the SignalR hub
+app.MapHub<ChatHub>("/chatHub");
+
+app.UseHangfireDashboard();
+
+BackgroundJob.Enqueue(() => Console.WriteLine("Hello from Hangfire!"));
+
+// Get NotificationService instance
+var notificationService = app.Services.GetRequiredService<NotificationService>();
+
+// Schedule recurring job
+RecurringJob.AddOrUpdate(
+    "system-notification",
+    () => notificationService.SendSystemNotification(),
+    Cron.Minutely);
 
 app.Run();

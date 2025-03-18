@@ -70,7 +70,7 @@ public class UserQuestionnaireAnswerController : ControllerBase
             UserID = userId,
             TrackId = track?.TrackID,
             JobId = job?.JobID,
-            AiResponse = aiResponse,
+            //AiResponse = aiResponse,
             SuggestedTrack = aiResponse.Split('\n').FirstOrDefault(),
             CreatedAt = DateTime.UtcNow
         };
