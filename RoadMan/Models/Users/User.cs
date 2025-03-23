@@ -1,6 +1,4 @@
-﻿using RoadMan.Models.Ai;
-using RoadMan.Models.User_Assignments.Assignments;
-using RoadMan.Models.Users;
+﻿
 using System.ComponentModel.DataAnnotations;
 
 public class User
@@ -25,7 +23,6 @@ public class User
     public string? PasswordResetOTP { get; set; }
 
     public DateTime? PasswordResetOTPExpiry { get; set; }
-    public ICollection<UserAssignment> UserAssignments { get; set; } = new List<UserAssignment>(); // 👈 أضف هذا السطر
 
     public string? GoogleId { get; set; }
 
@@ -35,10 +32,6 @@ public class User
     public DateTime DateOfBirth { get; set; }
 
     // Navigation Properties
-    public Progress Progress { get; set; }
 
-    public Recommendation Recommendation { get; set; }
-    public ICollection<UserJob> UserJobs { get; set; }
-    public ICollection<UserTrack> UserTracks { get; set; }
     public ICollection<Notification> Notifications { get; set; }
 }

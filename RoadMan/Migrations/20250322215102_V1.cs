@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace RoadMan.Migrations
 {
     /// <inheritdoc />
-    public partial class v1 : Migration
+    public partial class V1 : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -26,17 +26,17 @@ namespace RoadMan.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "ExternalServices",
+                name: "AppSettings",
                 columns: table => new
                 {
-                    ServiceID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    APIEndpoint = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false)
+                    Key = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Value = table.Column<string>(type: "nvarchar(max)", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ExternalServices", x => x.ServiceID);
+                    table.PrimaryKey("PK_AppSettings", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -45,8 +45,10 @@ namespace RoadMan.Migrations
                 {
                     JobID = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false)
+                    Title = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: false),
+                    Description = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Level = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Link = table.Column<string>(type: "nvarchar(max)", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -67,13 +69,31 @@ namespace RoadMan.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "Quiz",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    UserId = table.Column<int>(type: "int", nullable: false),
+                    TrackId = table.Column<int>(type: "int", nullable: false),
+                    Question = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Answer = table.Column<string>(type: "nvarchar(max)", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Quiz", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Tracks",
                 columns: table => new
                 {
                     TrackID = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false)
+                    Name = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: false),
+                    Description = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Level = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Link = table.Column<string>(type: "nvarchar(max)", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -103,25 +123,20 @@ namespace RoadMan.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "ServiceJobs",
+                name: "JobResource",
                 columns: table => new
                 {
-                    ServiceID = table.Column<int>(type: "int", nullable: false),
+                    ResourceID = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
                     JobID = table.Column<int>(type: "int", nullable: false),
-                    ContentDetails = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    ApplicationDate = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    ResourceTitle = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Link = table.Column<string>(type: "nvarchar(max)", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ServiceJobs", x => new { x.ServiceID, x.JobID });
+                    table.PrimaryKey("PK_JobResource", x => x.ResourceID);
                     table.ForeignKey(
-                        name: "FK_ServiceJobs_ExternalServices_ServiceID",
-                        column: x => x.ServiceID,
-                        principalTable: "ExternalServices",
-                        principalColumn: "ServiceID",
-                        onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "FK_ServiceJobs_Jobs_JobID",
+                        name: "FK_JobResource_Jobs_JobID",
                         column: x => x.JobID,
                         principalTable: "Jobs",
                         principalColumn: "JobID",
@@ -149,25 +164,20 @@ namespace RoadMan.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "ServiceTracks",
+                name: "TrackResource",
                 columns: table => new
                 {
-                    ServiceID = table.Column<int>(type: "int", nullable: false),
+                    ResourceID = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
                     TrackID = table.Column<int>(type: "int", nullable: false),
-                    ContentDetails = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
-                    DateAdded = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    ResourceTitle = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Link = table.Column<string>(type: "nvarchar(max)", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ServiceTracks", x => new { x.ServiceID, x.TrackID });
+                    table.PrimaryKey("PK_TrackResource", x => x.ResourceID);
                     table.ForeignKey(
-                        name: "FK_ServiceTracks_ExternalServices_ServiceID",
-                        column: x => x.ServiceID,
-                        principalTable: "ExternalServices",
-                        principalColumn: "ServiceID",
-                        onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "FK_ServiceTracks_Tracks_TrackID",
+                        name: "FK_TrackResource_Tracks_TrackID",
                         column: x => x.TrackID,
                         principalTable: "Tracks",
                         principalColumn: "TrackID",
@@ -206,53 +216,40 @@ namespace RoadMan.Migrations
                 name: "Progresses",
                 columns: table => new
                 {
-                    ProgressID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    UserID = table.Column<int>(type: "int", nullable: false),
-                    CompletionStatus = table.Column<bool>(type: "bit", nullable: false),
+                    UserId = table.Column<int>(type: "int", nullable: false),
+                    TrackId = table.Column<int>(type: "int", nullable: false),
+                    Level = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     ProgressPercentage = table.Column<int>(type: "int", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Progresses", x => x.ProgressID);
+                    table.PrimaryKey("PK_Progresses", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_Progresses_Users_UserID",
-                        column: x => x.UserID,
+                        name: "FK_Progresses_Users_UserId",
+                        column: x => x.UserId,
                         principalTable: "Users",
                         principalColumn: "UserID",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
-                name: "Recommendations",
+                name: "UserAssignments",
                 columns: table => new
                 {
-                    RecommendationID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    UserID = table.Column<int>(type: "int", nullable: false),
-                    TrackId = table.Column<int>(type: "int", nullable: true),
-                    JobId = table.Column<int>(type: "int", nullable: true),
-                    AiResponse = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    UserId = table.Column<int>(type: "int", nullable: false),
+                    TrackId = table.Column<int>(type: "int", nullable: false),
+                    Description = table.Column<string>(type: "nvarchar(max)", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Recommendations", x => x.RecommendationID);
+                    table.PrimaryKey("PK_UserAssignments", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_Recommendations_Jobs_JobId",
-                        column: x => x.JobId,
-                        principalTable: "Jobs",
-                        principalColumn: "JobID",
-                        onDelete: ReferentialAction.SetNull);
-                    table.ForeignKey(
-                        name: "FK_Recommendations_Tracks_TrackId",
-                        column: x => x.TrackId,
-                        principalTable: "Tracks",
-                        principalColumn: "TrackID",
-                        onDelete: ReferentialAction.SetNull);
-                    table.ForeignKey(
-                        name: "FK_Recommendations_Users_UserID",
-                        column: x => x.UserID,
+                        name: "FK_UserAssignments_Users_UserId",
+                        column: x => x.UserId,
                         principalTable: "Users",
                         principalColumn: "UserID",
                         onDelete: ReferentialAction.Cascade);
@@ -264,6 +261,7 @@ namespace RoadMan.Migrations
                 {
                     UserID = table.Column<int>(type: "int", nullable: false),
                     JobID = table.Column<int>(type: "int", nullable: false),
+                    JobDetails = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     ApplicationStatus = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     ApplicationDate = table.Column<DateTime>(type: "datetime2", nullable: false)
                 },
@@ -290,7 +288,7 @@ namespace RoadMan.Migrations
                 {
                     UserID = table.Column<int>(type: "int", nullable: false),
                     TrackID = table.Column<int>(type: "int", nullable: false),
-                    ContentDetails = table.Column<string>(type: "nvarchar(max)", nullable: false)
+                    ContentDetails = table.Column<string>(type: "nvarchar(max)", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -317,7 +315,8 @@ namespace RoadMan.Migrations
                         .Annotation("SqlServer:Identity", "1, 1"),
                     UserId = table.Column<int>(type: "int", nullable: false),
                     QuestionnaireId = table.Column<int>(type: "int", nullable: false),
-                    QuestionnaireAnswerId = table.Column<int>(type: "int", nullable: false)
+                    AnswerText = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    QuestionnaireAnswerId = table.Column<int>(type: "int", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -339,6 +338,57 @@ namespace RoadMan.Migrations
                         principalColumn: "UserID");
                 });
 
+            migrationBuilder.CreateTable(
+                name: "Recommendations",
+                columns: table => new
+                {
+                    RecommendationID = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    UserID = table.Column<int>(type: "int", nullable: false),
+                    SuggestedPath = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Quiz = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Assignment = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    SuggestedJob = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    TrackID = table.Column<int>(type: "int", nullable: true),
+                    JobID = table.Column<int>(type: "int", nullable: true),
+                    QuestionnaireAnswerID = table.Column<int>(type: "int", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Recommendations", x => x.RecommendationID);
+                    table.ForeignKey(
+                        name: "FK_Recommendations_Jobs_JobID",
+                        column: x => x.JobID,
+                        principalTable: "Jobs",
+                        principalColumn: "JobID");
+                    table.ForeignKey(
+                        name: "FK_Recommendations_Tracks_TrackID",
+                        column: x => x.TrackID,
+                        principalTable: "Tracks",
+                        principalColumn: "TrackID");
+                    table.ForeignKey(
+                        name: "FK_Recommendations_UserQuestionnaireAnswers_QuestionnaireAnswerID",
+                        column: x => x.QuestionnaireAnswerID,
+                        principalTable: "UserQuestionnaireAnswers",
+                        principalColumn: "Id");
+                    table.ForeignKey(
+                        name: "FK_Recommendations_Users_UserID",
+                        column: x => x.UserID,
+                        principalTable: "Users",
+                        principalColumn: "UserID",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.InsertData(
+                table: "AppSettings",
+                columns: new[] { "Id", "Key", "Value" },
+                values: new object[] { 1, "YouTubeAPI", "AIzaSyDfiFf3hHyqRxDG70ponpTr_5cVSuouMf0" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_JobResource_JobID",
+                table: "JobResource",
+                column: "JobID");
+
             migrationBuilder.CreateIndex(
                 name: "IX_Notifications_AdminID",
                 table: "Notifications",
@@ -350,9 +400,9 @@ namespace RoadMan.Migrations
                 column: "UserID");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Progresses_UserID",
+                name: "IX_Progresses_UserId",
                 table: "Progresses",
-                column: "UserID",
+                column: "UserId",
                 unique: true);
 
             migrationBuilder.CreateIndex(
@@ -361,14 +411,19 @@ namespace RoadMan.Migrations
                 column: "QuestionnaireId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Recommendations_JobId",
+                name: "IX_Recommendations_JobID",
                 table: "Recommendations",
-                column: "JobId");
+                column: "JobID");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Recommendations_TrackId",
+                name: "IX_Recommendations_QuestionnaireAnswerID",
                 table: "Recommendations",
-                column: "TrackId");
+                column: "QuestionnaireAnswerID");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Recommendations_TrackID",
+                table: "Recommendations",
+                column: "TrackID");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Recommendations_UserID",
@@ -377,14 +432,14 @@ namespace RoadMan.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_ServiceJobs_JobID",
-                table: "ServiceJobs",
-                column: "JobID");
+                name: "IX_TrackResource_TrackID",
+                table: "TrackResource",
+                column: "TrackID");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ServiceTracks_TrackID",
-                table: "ServiceTracks",
-                column: "TrackID");
+                name: "IX_UserAssignments_UserId",
+                table: "UserAssignments",
+                column: "UserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_UserJobs_JobID",
@@ -422,25 +477,31 @@ namespace RoadMan.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
+                name: "AppSettings");
+
+            migrationBuilder.DropTable(
+                name: "JobResource");
+
+            migrationBuilder.DropTable(
                 name: "Notifications");
 
             migrationBuilder.DropTable(
                 name: "Progresses");
 
             migrationBuilder.DropTable(
+                name: "Quiz");
+
+            migrationBuilder.DropTable(
                 name: "Recommendations");
 
             migrationBuilder.DropTable(
-                name: "ServiceJobs");
+                name: "TrackResource");
 
             migrationBuilder.DropTable(
-                name: "ServiceTracks");
+                name: "UserAssignments");
 
             migrationBuilder.DropTable(
                 name: "UserJobs");
-
-            migrationBuilder.DropTable(
-                name: "UserQuestionnaireAnswers");
 
             migrationBuilder.DropTable(
                 name: "UserTracks");
@@ -449,16 +510,16 @@ namespace RoadMan.Migrations
                 name: "Admins");
 
             migrationBuilder.DropTable(
-                name: "ExternalServices");
+                name: "UserQuestionnaireAnswers");
 
             migrationBuilder.DropTable(
                 name: "Jobs");
 
             migrationBuilder.DropTable(
-                name: "QuestionnaireAnswers");
+                name: "Tracks");
 
             migrationBuilder.DropTable(
-                name: "Tracks");
+                name: "QuestionnaireAnswers");
 
             migrationBuilder.DropTable(
                 name: "Users");
