@@ -136,6 +136,10 @@ builder.Services.AddHangfireServer();
 
 builder.Services.AddSingleton<NotificationService>();
 
+builder.Services.AddControllers().AddJsonOptions(options =>
+{
+    options.JsonSerializerOptions.Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
+});
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

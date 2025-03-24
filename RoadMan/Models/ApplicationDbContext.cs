@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using RoadMan.Models.Questionnaires;
+using RoadMan.Models.TracksModel;
 namespace RoadMan.Models
 {
     public class ApplicationDbContext : DbContext
@@ -17,21 +18,16 @@ namespace RoadMan.Models
         {
             
             base.OnModelCreating(modelBuilder);
-            var youtubeApiKey = _configuration["AppSettings:YouTubeAPI"];
-            modelBuilder.Entity<AppSetting>().HasData(
-           new AppSetting { Id = 1, Key = "YouTubeAPI", Value = youtubeApiKey }
-             );
-         
+          
+           
 
-            // ✅ الفهارس
-            modelBuilder.Entity<User>()
-                .HasIndex(u => u.Email)
-                .IsUnique();
+            //One-to-Many  Track و TrackResource
+            modelBuilder.Entity<Track>()
+              .HasMany(t => t.TrackResources)
+              .WithOne(tr => tr.Track)
+              .HasForeignKey(tr => tr.TrackId)
+              .OnDelete(DeleteBehavior.Cascade);
 
-            // ✅ القيم الافتراضية
-            modelBuilder.Entity<Notification>()
-                .Property(n => n.Timestamp)
-                .HasDefaultValueSql("GETDATE()");
 
             // ✅ العلاقات بين Questionnaire والـ Answers
             modelBuilder.Entity<Questionnaire>()
@@ -58,20 +54,26 @@ namespace RoadMan.Models
                 .HasForeignKey(uqa => uqa.UserId)
                 .OnDelete(DeleteBehavior.NoAction); // Disable cascade delete for UserQuestionnaireAnswer -> User
 
-        
+            // ✅ القيم الافتراضية
+            modelBuilder.Entity<Notification>()
+                .Property(n => n.Timestamp)
+                .HasDefaultValueSql("GETDATE()");
+            // ✅ الفهارس
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.Email)
+                .IsUnique();
         }
 
         // ✅ DbSets
         public DbSet<Admin> Admins { get; set; }
-    
         public DbSet<Notification> Notifications { get; set; }
         public DbSet<User> Users { get; set; }
-
         public DbSet<Questionnaire> Questionnaires { get; set; }
         public DbSet<QuestionnaireAnswer> QuestionnaireAnswers { get; set; }
         public DbSet<UserQuestionnaireAnswer> UserQuestionnaireAnswers { get; set; }
-
         public DbSet<AppSetting> AppSettings { get; set; }
+        public DbSet<Track> Tracks { get; set; }
+        public DbSet<TrackResource> TrackResources { get; set; }
 
 
     }

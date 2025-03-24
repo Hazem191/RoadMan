@@ -1,0 +1,11 @@
+﻿using RoadMan.Models.TracksModel;
+
+namespace RoadMan.Dtos.TracksDtos
+{
+    public class TrackDTO
+    {
+        public int TrackId { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+    }
+}

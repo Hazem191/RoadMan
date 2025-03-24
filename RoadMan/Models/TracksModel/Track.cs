@@ -1,0 +1,20 @@
+﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using static System.Runtime.InteropServices.JavaScript.JSType;
+
+namespace RoadMan.Models.TracksModel
+{
+    public class Track
+    {
+        [Key]
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int TrackId { get; set; }
+        [Required, MaxLength(100)]
+        public string Name { get; set; }=string.Empty;
+        [Required, MaxLength(100)]
+        public string Description { get; set; }=string.Empty;
+        //One-to-Many  Track و TrackResource
+        public List<TrackResource> TrackResources { get; set; } =new List<TrackResource>();
+
+    }
+}
