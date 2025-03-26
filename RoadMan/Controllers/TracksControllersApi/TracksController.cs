@@ -32,7 +32,7 @@ namespace RoadMan.Controllers.TracksControllersApi
                         TrackResourceId = tr.TrackResourceId,
                         Level = tr.Level,
                         Language = tr.Language,
-                        Link = tr.Link,
+                        Url = tr.Url,
                         TrackId = tr.TrackId
                     }).ToList()
                 }).ToListAsync();
@@ -58,7 +58,7 @@ namespace RoadMan.Controllers.TracksControllersApi
                     TrackResourceId = tr.TrackResourceId,
                     Level = tr.Level,
                     Language = tr.Language,
-                    Link = tr.Link
+                    Url = tr.Url
                 }).ToList()
             };
 

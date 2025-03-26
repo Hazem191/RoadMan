@@ -15,7 +15,7 @@ namespace RoadMan.Models.TracksModel
         [Required, MaxLength(50)]
         public string Language { get; set; } = string.Empty;
         [Required]
-        public string Link { get; set; } = string.Empty;
+        public string Url { get; set; } = string.Empty;
 
         [ForeignKey("Track")]
         public int TrackId { get; set; }

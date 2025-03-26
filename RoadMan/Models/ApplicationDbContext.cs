@@ -1,5 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using RoadMan.Models.JobsModel;
+using RoadMan.Models.Notification;
 using RoadMan.Models.Questionnaires;
 using RoadMan.Models.TracksModel;
 namespace RoadMan.Models
@@ -28,6 +30,27 @@ namespace RoadMan.Models
               .HasForeignKey(tr => tr.TrackId)
               .OnDelete(DeleteBehavior.Cascade);
 
+            //  Many-to-One  Job و Track
+            modelBuilder.Entity<Job>()
+                .HasOne(j => j.Track)
+                .WithMany(t => t.Jobs)
+                .HasForeignKey(j => j.TrackId)
+                .OnDelete(DeleteBehavior.Restrict); // لحماية المسارات من الحذف العشوائي
+
+            // One-to-Many  Job و JobResource
+            modelBuilder.Entity<Job>()
+                .HasMany(j => j.JobResources)
+                .WithOne(jr => jr.Job)
+                .HasForeignKey(jr => jr.JobId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+
+            // تعريف العلاقة بين User و MotivationMessage
+            modelBuilder.Entity<MotivationMessage>()
+                .HasOne(m => m.User) // رسائل تحفيزية مرتبطة بمستخدم واحد
+                .WithMany(u => u.MotivationMessages) // يمكن أن يحتوي المستخدم على العديد من الرسائل التحفيزية
+                .HasForeignKey(m => m.UserId); // المفتاح الخارجي الذي يربط الرسالة بالمستخدم
+
 
             // ✅ العلاقات بين Questionnaire والـ Answers
             modelBuilder.Entity<Questionnaire>()
@@ -55,8 +78,8 @@ namespace RoadMan.Models
                 .OnDelete(DeleteBehavior.NoAction); // Disable cascade delete for UserQuestionnaireAnswer -> User
 
             // ✅ القيم الافتراضية
-            modelBuilder.Entity<Notification>()
-                .Property(n => n.Timestamp)
+            modelBuilder.Entity<MotivationMessage>()
+                .Property(n => n.CreatedAt)
                 .HasDefaultValueSql("GETDATE()");
             // ✅ الفهارس
             modelBuilder.Entity<User>()
@@ -66,14 +89,16 @@ namespace RoadMan.Models
 
         // ✅ DbSets
         public DbSet<Admin> Admins { get; set; }
-        public DbSet<Notification> Notifications { get; set; }
+        public DbSet<MotivationMessage> MotivationMessages { get; set; }
         public DbSet<User> Users { get; set; }
         public DbSet<Questionnaire> Questionnaires { get; set; }
         public DbSet<QuestionnaireAnswer> QuestionnaireAnswers { get; set; }
         public DbSet<UserQuestionnaireAnswer> UserQuestionnaireAnswers { get; set; }
-        public DbSet<AppSetting> AppSettings { get; set; }
         public DbSet<Track> Tracks { get; set; }
         public DbSet<TrackResource> TrackResources { get; set; }
+
+        public DbSet<Job> Jobs { get; set; }
+        public DbSet<JobResource> JobResources { get; set; }
 
 
     }

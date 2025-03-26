@@ -14,5 +14,4 @@ public class Admin
     [StringLength(255)]
     public string Email { get; set; }
 
-    public ICollection<Notification> Notifications { get; set; }
 }

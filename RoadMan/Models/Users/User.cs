@@ -1,4 +1,5 @@
 ﻿
+using RoadMan.Models.Notification;
 using System.ComponentModel.DataAnnotations;
 
 public class User
@@ -33,5 +34,5 @@ public class User
 
     // Navigation Properties
 
-    public ICollection<Notification> Notifications { get; set; }
+    public ICollection<MotivationMessage> MotivationMessages { get; set; } = new List<MotivationMessage>();
 }

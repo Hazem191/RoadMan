@@ -9,8 +9,8 @@ using OpenAI.GPT3.Managers;
 using OpenAI.GPT3;
 using RoadMan.Models;
 using System.Text;
-using RoadMan.Hubs;
 using Hangfire;
+using RoadMan.Hubs;
 using Microsoft.AspNetCore.SignalR;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -126,16 +126,11 @@ builder.Services.AddCors(options =>
     });
 });
 
-builder.Services.AddSingleton<IOpenAIService>(_ =>
-    new OpenAIService(new OpenAiOptions { ApiKey = builder.Configuration["OpenAI:ApiKey"]! }));
-
 builder.Services.AddSignalR();
 
 builder.Services.AddHangfire(config => config.UseSqlServerStorage(ConnectionString));
 builder.Services.AddHangfireServer();
-
-builder.Services.AddSingleton<NotificationService>();
-
+builder.Services.AddScoped<NotificationService>();
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
@@ -161,19 +156,20 @@ app.UseAuthorization();
 app.MapControllers();
 
 // Map the SignalR hub
-app.MapHub<ChatHub>("/chatHub");
+app.MapHub<NotificationHub>("/notificationHub");
 
+// Use Hangfire Dashboard for monitoring jobs (optional)
 app.UseHangfireDashboard();
 
-BackgroundJob.Enqueue(() => Console.WriteLine("Hello from Hangfire!"));
-
-// Get NotificationService instance
-var notificationService = app.Services.GetRequiredService<NotificationService>();
-
-// Schedule recurring job
+// Schedule recurring job to send lesson reminders and motivation
 RecurringJob.AddOrUpdate(
-    "system-notification",
-    () => notificationService.SendSystemNotification(),
-    Cron.Minutely);
+    "send-daily-lesson-reminder",
+    () => app.Services.GetRequiredService<NotificationService>().SendDailyLessonReminder(),
+    Cron.Daily);
+
+RecurringJob.AddOrUpdate(
+    "send-daily-motivation",
+    () => app.Services.GetRequiredService<NotificationService>().SendMotivation(),
+    Cron.Daily);
 
 app.Run();
