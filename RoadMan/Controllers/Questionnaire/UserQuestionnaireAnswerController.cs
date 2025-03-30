@@ -30,7 +30,7 @@ namespace RoadMan.Controllers
                     UserId = uqa.UserId,
                     QuestionnaireId = uqa.QuestionnaireId,
                     QuestionnaireAnswerId = uqa.QuestionnaireAnswerId,
-                    AnswerText = uqa.AnswerText,
+                    AnswerText = uqa.QuestionnaireAnswer.Text,
                     QuestionText = uqa.Questionnaire.Text
                 })
                 .ToListAsync();
@@ -52,7 +52,7 @@ namespace RoadMan.Controllers
                     UserId = uqa.UserId,
                     QuestionnaireId = uqa.QuestionnaireId,
                     QuestionnaireAnswerId = uqa.QuestionnaireAnswerId,
-                    AnswerText = uqa.AnswerText,
+                    AnswerText = uqa.QuestionnaireAnswer.Text,
                     QuestionText = uqa.Questionnaire.Text
                 })
                 .FirstOrDefaultAsync();
@@ -72,8 +72,7 @@ namespace RoadMan.Controllers
             {
                 UserId = dto.UserId,
                 QuestionnaireId = dto.QuestionnaireId,
-                QuestionnaireAnswerId = dto.QuestionnaireAnswerId,
-                AnswerText = dto.AnswerText
+                QuestionnaireAnswerId = dto.QuestionnaireAnswerId
             };
 
             _context.UserQuestionnaireAnswers.Add(answer);
@@ -100,7 +99,6 @@ namespace RoadMan.Controllers
             answer.UserId = dto.UserId;
             answer.QuestionnaireId = dto.QuestionnaireId;
             answer.QuestionnaireAnswerId = dto.QuestionnaireAnswerId;
-            answer.AnswerText = dto.AnswerText;
 
             _context.Entry(answer).State = EntityState.Modified;
 

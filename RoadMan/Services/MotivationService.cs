@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.SignalR;
 using RoadMan.Hubs;
 using RoadMan.Models;
-using RoadMan.Models.Notification;
+using RoadMan.Models.NotificationModel;
 
 namespace RoadMan.Services
 {

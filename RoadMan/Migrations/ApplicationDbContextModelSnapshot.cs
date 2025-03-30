@@ -40,6 +40,10 @@ namespace RoadMan.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.HasKey("AdminID");
 
                     b.ToTable("Admins");
@@ -72,6 +76,8 @@ namespace RoadMan.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("JobId");
+
+                    b.HasIndex("Title");
 
                     b.HasIndex("TrackId");
 
@@ -107,10 +113,12 @@ namespace RoadMan.Migrations
 
                     b.HasIndex("JobId");
 
+                    b.HasIndex("Level");
+
                     b.ToTable("JobResources");
                 });
 
-            modelBuilder.Entity("RoadMan.Models.Notification.MotivationMessage", b =>
+            modelBuilder.Entity("RoadMan.Models.NotificationModel.MotivationMessage", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -119,9 +127,7 @@ namespace RoadMan.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("GETDATE()");
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Message")
                         .IsRequired()
@@ -144,6 +150,9 @@ namespace RoadMan.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsField")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Text")
                         .IsRequired()
@@ -184,10 +193,6 @@ namespace RoadMan.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("AnswerText")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<int?>("QuestionnaireAnswerId")
                         .HasColumnType("int");
 
@@ -206,6 +211,59 @@ namespace RoadMan.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("UserQuestionnaireAnswers");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.RecommendationModel.UserRecommendation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TrackId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrackId");
+
+                    b.HasIndex("UserId", "TrackId");
+
+                    b.ToTable("UserRecommendations");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.RecommendationModel.UserRecommendationResources", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ProgressStatus")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ResourceId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserRecommendationId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ResourceId");
+
+                    b.HasIndex("UserRecommendationId");
+
+                    b.ToTable("UserRecommendationResources");
                 });
 
             modelBuilder.Entity("RoadMan.Models.TracksModel.Track", b =>
@@ -227,6 +285,9 @@ namespace RoadMan.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.HasKey("TrackId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
 
                     b.ToTable("Tracks");
                 });
@@ -257,6 +318,8 @@ namespace RoadMan.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("TrackResourceId");
+
+                    b.HasIndex("Level");
 
                     b.HasIndex("TrackId");
 
@@ -321,7 +384,7 @@ namespace RoadMan.Migrations
                     b.HasOne("RoadMan.Models.TracksModel.Track", "Track")
                         .WithMany("Jobs")
                         .HasForeignKey("TrackId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Track");
@@ -338,7 +401,7 @@ namespace RoadMan.Migrations
                     b.Navigation("Job");
                 });
 
-            modelBuilder.Entity("RoadMan.Models.Notification.MotivationMessage", b =>
+            modelBuilder.Entity("RoadMan.Models.NotificationModel.MotivationMessage", b =>
                 {
                     b.HasOne("User", "User")
                         .WithMany("MotivationMessages")
@@ -364,19 +427,18 @@ namespace RoadMan.Migrations
                 {
                     b.HasOne("RoadMan.Models.Questionnaires.QuestionnaireAnswer", "QuestionnaireAnswer")
                         .WithMany()
-                        .HasForeignKey("QuestionnaireAnswerId")
-                        .OnDelete(DeleteBehavior.NoAction);
+                        .HasForeignKey("QuestionnaireAnswerId");
 
                     b.HasOne("RoadMan.Models.Questionnaires.Questionnaire", "Questionnaire")
                         .WithMany()
                         .HasForeignKey("QuestionnaireId")
-                        .OnDelete(DeleteBehavior.NoAction)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("User", "User")
-                        .WithMany()
+                        .WithMany("UserAnswers")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.NoAction)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Questionnaire");
@@ -384,6 +446,44 @@ namespace RoadMan.Migrations
                     b.Navigation("QuestionnaireAnswer");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.RecommendationModel.UserRecommendation", b =>
+                {
+                    b.HasOne("RoadMan.Models.TracksModel.Track", "Track")
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("User", "User")
+                        .WithMany("UserRecommendations")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Track");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.RecommendationModel.UserRecommendationResources", b =>
+                {
+                    b.HasOne("RoadMan.Models.TracksModel.TrackResource", "TrackResource")
+                        .WithMany()
+                        .HasForeignKey("ResourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RoadMan.Models.RecommendationModel.UserRecommendation", "UserRecommendation")
+                        .WithMany("userRecommendationResources")
+                        .HasForeignKey("UserRecommendationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("TrackResource");
+
+                    b.Navigation("UserRecommendation");
                 });
 
             modelBuilder.Entity("RoadMan.Models.TracksModel.TrackResource", b =>
@@ -407,6 +507,11 @@ namespace RoadMan.Migrations
                     b.Navigation("QuestionnaireAnswers");
                 });
 
+            modelBuilder.Entity("RoadMan.Models.RecommendationModel.UserRecommendation", b =>
+                {
+                    b.Navigation("userRecommendationResources");
+                });
+
             modelBuilder.Entity("RoadMan.Models.TracksModel.Track", b =>
                 {
                     b.Navigation("Jobs");
@@ -417,6 +522,10 @@ namespace RoadMan.Migrations
             modelBuilder.Entity("User", b =>
                 {
                     b.Navigation("MotivationMessages");
+
+                    b.Navigation("UserAnswers");
+
+                    b.Navigation("UserRecommendations");
                 });
 #pragma warning restore 612, 618
         }

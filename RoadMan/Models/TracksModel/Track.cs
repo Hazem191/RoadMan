@@ -10,14 +10,17 @@ namespace RoadMan.Models.TracksModel
         [Key]
         [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public int TrackId { get; set; }
+
         [Required, MaxLength(100)]
-        public string Name { get; set; }=string.Empty;
+        public string Name { get; set; } = string.Empty;
+
         [Required, MaxLength(1000)]
-        public string Description { get; set; }=string.Empty;
+        public string Description { get; set; } = string.Empty;
+
         // One-to-Many  Track و TrackResource
-        public List<TrackResource> TrackResources { get; set; } =new List<TrackResource>();
+        public List<TrackResource> TrackResources { get; set; } = new List<TrackResource>();
+
         // Many-to-One Job و Track
         public ICollection<Job> Jobs { get; set; } = new List<Job>();
-
     }
 }

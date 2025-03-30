@@ -1,9 +1,12 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace RoadMan.Dtos.Admin
-{
-    public class AdminPostDto
+
+
+    public class Admin
     {
+        [Key]
+        public int AdminID { get; set; }
+
         [Required]
         [StringLength(100)]
         public string Name { get; set; }
@@ -12,5 +15,8 @@ namespace RoadMan.Dtos.Admin
         [EmailAddress]
         [StringLength(255)]
         public string Email { get; set; }
+
+        [Required]
+        public string PasswordHash { get; set; }
+
     }
-}

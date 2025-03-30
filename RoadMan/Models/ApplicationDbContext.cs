@@ -1,9 +1,11 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using RoadMan.Models.JobsModel;
-using RoadMan.Models.Notification;
+using RoadMan.Models.NotificationModel;
 using RoadMan.Models.Questionnaires;
+using RoadMan.Models.RecommendationModel;
 using RoadMan.Models.TracksModel;
+
 namespace RoadMan.Models
 {
     public class ApplicationDbContext : DbContext
@@ -13,93 +15,120 @@ namespace RoadMan.Models
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, IConfiguration configuration) : base(options)
         {
             _configuration = configuration;
-
         }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            
             base.OnModelCreating(modelBuilder);
-          
-           
+            modelBuilder.Entity<User>(entity =>
+            {
+                entity.HasKey(u => u.UserID);
+                entity.Property(u => u.Name).IsRequired().HasMaxLength(100);
+                entity.Property(u => u.Email).IsRequired().HasMaxLength(255);
+                entity.HasIndex(u => u.Email).IsUnique();
+                entity.HasMany(u => u.MotivationMessages)
+                      .WithOne(m => m.User)
+                      .HasForeignKey(m => m.UserId);
+            });
 
-            //One-to-Many  Track و TrackResource
-            modelBuilder.Entity<Track>()
-              .HasMany(t => t.TrackResources)
-              .WithOne(tr => tr.Track)
-              .HasForeignKey(tr => tr.TrackId)
-              .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<Job>(entity =>
+            {
+                entity.HasKey(j => j.JobId);
+                entity.Property(j => j.Title).IsRequired().HasMaxLength(100);
+                entity.Property(j => j.Description).IsRequired().HasMaxLength(500);
+                entity.HasIndex(j => j.Title);
+                entity.HasMany(j => j.JobResources)
+                      .WithOne(jr => jr.Job)
+                      .HasForeignKey(jr => jr.JobId);
+                entity.HasOne(j => j.Track)
+                      .WithMany(t => t.Jobs)
+                      .HasForeignKey(j => j.TrackId);
+            });
 
-            //  Many-to-One  Job و Track
-            modelBuilder.Entity<Job>()
-                .HasOne(j => j.Track)
-                .WithMany(t => t.Jobs)
-                .HasForeignKey(j => j.TrackId)
-                .OnDelete(DeleteBehavior.Restrict); // لحماية المسارات من الحذف العشوائي
+            modelBuilder.Entity<JobResource>(entity =>
+            {
+                entity.HasKey(jr => jr.JobResourceId);
+                entity.Property(jr => jr.Level).IsRequired().HasMaxLength(50);
+                entity.HasIndex(jr => jr.Level);
+            });
 
-            // One-to-Many  Job و JobResource
-            modelBuilder.Entity<Job>()
-                .HasMany(j => j.JobResources)
-                .WithOne(jr => jr.Job)
-                .HasForeignKey(jr => jr.JobId)
-                .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<Track>(entity =>
+            {
+                entity.HasKey(t => t.TrackId);
+                entity.Property(t => t.Name).IsRequired().HasMaxLength(100);
+                entity.HasIndex(t => t.Name).IsUnique();
+            });
 
+            modelBuilder.Entity<TrackResource>(entity =>
+            {
+                entity.HasKey(tr => tr.TrackResourceId);
+                entity.HasOne(tr => tr.Track)
+                      .WithMany(t => t.TrackResources)
+                      .HasForeignKey(tr => tr.TrackId);
+                entity.HasIndex(tr => tr.Level);
+            });
 
-            // تعريف العلاقة بين User و MotivationMessage
-            modelBuilder.Entity<MotivationMessage>()
-                .HasOne(m => m.User) // رسائل تحفيزية مرتبطة بمستخدم واحد
-                .WithMany(u => u.MotivationMessages) // يمكن أن يحتوي المستخدم على العديد من الرسائل التحفيزية
-                .HasForeignKey(m => m.UserId); // المفتاح الخارجي الذي يربط الرسالة بالمستخدم
+            modelBuilder.Entity<Questionnaire>(entity =>
+            {
+                entity.HasKey(q => q.Id);
+                entity.HasMany(q => q.QuestionnaireAnswers)
+                      .WithOne(qa => qa.Questionnaire)
+                      .HasForeignKey(qa => qa.QuestionnaireId);
+            });
 
+            modelBuilder.Entity<UserRecommendation>(entity =>
+            {
+                entity.HasKey(ur => ur.Id);
+                entity.HasOne(ur => ur.User)
+                      .WithMany(u => u.UserRecommendations)
+                      .HasForeignKey(ur => ur.UserId);
+                entity.HasOne(ur => ur.Track)
+                      .WithMany()
+                      .HasForeignKey(ur => ur.TrackId);
+                entity.HasIndex(ur => new { ur.UserId, ur.TrackId });
+            });
 
-            // ✅ العلاقات بين Questionnaire والـ Answers
-            modelBuilder.Entity<Questionnaire>()
-                .HasMany(q => q.QuestionnaireAnswers)
-                .WithOne(qa => qa.Questionnaire)
-                .HasForeignKey(qa => qa.QuestionnaireId)
-                .OnDelete(DeleteBehavior.Cascade); // Cascade delete for Questionnaire -> QuestionnaireAnswers
+            modelBuilder.Entity<UserRecommendationResources>(entity =>
+            {
+                entity.HasKey(urr => urr.Id);
 
-            modelBuilder.Entity<UserQuestionnaireAnswer>()
-                .HasOne(uqa => uqa.Questionnaire)
-                .WithMany()
-                .HasForeignKey(uqa => uqa.QuestionnaireId)
-                .OnDelete(DeleteBehavior.NoAction); // Disable cascade delete for UserQuestionnaireAnswer -> Questionnaire
+                entity.HasOne(urr => urr.UserRecommendation)
+                      .WithMany(ur => ur.userRecommendationResources)
+                      .HasForeignKey(urr => urr.UserRecommendationId)
+                      .OnDelete(DeleteBehavior.Restrict); 
 
-            modelBuilder.Entity<UserQuestionnaireAnswer>()
-                .HasOne(uqa => uqa.QuestionnaireAnswer)
-                .WithMany()
-                .HasForeignKey(uqa => uqa.QuestionnaireAnswerId)
-                .OnDelete(DeleteBehavior.NoAction); // Disable cascade delete for UserQuestionnaireAnswer -> QuestionnaireAnswer
+                entity.HasOne(urr => urr.TrackResource)
+                      .WithMany()
+                      .HasForeignKey(urr => urr.ResourceId)
+                      .OnDelete(DeleteBehavior.Cascade);
+            });
 
-            modelBuilder.Entity<UserQuestionnaireAnswer>()
-                .HasOne(uqa => uqa.User)
-                .WithMany()
-                .HasForeignKey(uqa => uqa.UserId)
-                .OnDelete(DeleteBehavior.NoAction); // Disable cascade delete for UserQuestionnaireAnswer -> User
+            modelBuilder.Entity<UserQuestionnaireAnswer>(entity =>
+            {
+                entity.HasKey(uqa => uqa.Id);
+                entity.HasIndex(uqa => uqa.QuestionnaireId);
+                entity.HasIndex(uqa => uqa.UserId);
+            });
 
-            // ✅ القيم الافتراضية
-            modelBuilder.Entity<MotivationMessage>()
-                .Property(n => n.CreatedAt)
-                .HasDefaultValueSql("GETDATE()");
-            // ✅ الفهارس
-            modelBuilder.Entity<User>()
-                .HasIndex(u => u.Email)
-                .IsUnique();
+            modelBuilder.Entity<MotivationMessage>(entity =>
+            {
+                entity.HasKey(m => m.Id);
+                entity.HasIndex(m => m.UserId);
+            });
         }
 
         // ✅ DbSets
         public DbSet<Admin> Admins { get; set; }
-        public DbSet<MotivationMessage> MotivationMessages { get; set; }
         public DbSet<User> Users { get; set; }
+        public DbSet<Job> Jobs { get; set; }
+        public DbSet<JobResource> JobResources { get; set; }
+        public DbSet<Track> Tracks { get; set; }
+        public DbSet<TrackResource> TrackResources { get; set; }
         public DbSet<Questionnaire> Questionnaires { get; set; }
         public DbSet<QuestionnaireAnswer> QuestionnaireAnswers { get; set; }
         public DbSet<UserQuestionnaireAnswer> UserQuestionnaireAnswers { get; set; }
-        public DbSet<Track> Tracks { get; set; }
-        public DbSet<TrackResource> TrackResources { get; set; }
-
-        public DbSet<Job> Jobs { get; set; }
-        public DbSet<JobResource> JobResources { get; set; }
-
-
+        public DbSet<UserRecommendation> UserRecommendations { get; set; }
+        public DbSet<UserRecommendationResources> UserRecommendationResources { get; set; }
+        public DbSet<MotivationMessage> MotivationMessages { get; set; }
     }
 }

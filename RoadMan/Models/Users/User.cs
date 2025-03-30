@@ -1,5 +1,7 @@
-﻿
-using RoadMan.Models.Notification;
+﻿using RoadMan.Models.NotificationModel;
+using RoadMan.Models.Questionnaires;
+using RoadMan.Models.RecommendationModel;
+using RoadMan.Models.TracksModel;
 using System.ComponentModel.DataAnnotations;
 
 public class User
@@ -34,5 +36,9 @@ public class User
 
     // Navigation Properties
 
-    public ICollection<MotivationMessage> MotivationMessages { get; set; } = new List<MotivationMessage>();
+    public ICollection<MotivationMessage> MotivationMessages { get; set; } = [];
+    public ICollection<UserQuestionnaireAnswer> UserAnswers { get; set; } = [];
+
+    public ICollection<UserRecommendation> UserRecommendations { get; set; } = [];
 }
+

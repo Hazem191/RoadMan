@@ -1,7 +1,6 @@
 ﻿using Mailjet.Client;
 using Mailjet.Client.TransactionalEmails;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -249,7 +248,6 @@ public class AccountsController(
 
         if (!authenticateResult.Succeeded)
         {
-            // Log the error for debugging
             Console.WriteLine($"Authentication failed: {authenticateResult.Failure?.Message}");
             return BadRequest("Google authentication failed.");
         }
@@ -258,14 +256,36 @@ public class AccountsController(
             .Select(c => new { c.Type, c.Value }).ToList();
 
         var email = claims?.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value;
+        var name = claims?.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value;
+        var photo = claims?.FirstOrDefault(c => c.Type == "picture")?.Value;
+        var googleId = claims?.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value;
 
-        if (string.IsNullOrEmpty(email))
+        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(googleId))
             return BadRequest("Google authentication failed.");
 
-        var token = GenerateJwtTokenEmail(email);
+        // البحث عن المستخدم في قاعدة البيانات
+        var user = await context.Users.SingleOrDefaultAsync(u => u.Email == email);
 
+        if (user == null)
+        {
+            // تسجيل المستخدم الجديد في قاعدة البيانات
+            user = new User
+            {
+                Name = name ?? "Google User",
+                Email = email,
+                Photo = photo ?? "https://via.placeholder.com/150",
+                GoogleId = googleId,
+                DateOfBirth = DateTime.UtcNow, // تعيين تاريخ افتراضي، يفضل تغييره لاحقًا
+            };
+
+            context.Users.Add(user);
+            await context.SaveChangesAsync();
+        }
+
+        var token = GenerateJwtToken(user);
         return Ok(new { Token = token });
     }
+
 
     #endregion Google Authentication
 
@@ -274,12 +294,16 @@ public class AccountsController(
     private string GenerateJwtToken(User user)
     {
         var claims = new List<Claim>
-    {
+        {
         new(ClaimTypes.NameIdentifier, user.UserID.ToString()), // المفروض رقم
         new(ClaimTypes.Name, user.Name),
         new(ClaimTypes.Email, user.Email)
-    };
+        };
 
+        if (!string.IsNullOrEmpty(user.GoogleId))
+        {
+            claims.Add(new Claim("GoogleId", user.GoogleId));
+        }
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration["Jwt:Key"]!));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha512Signature);
 

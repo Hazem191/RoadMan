@@ -12,26 +12,13 @@ namespace RoadMan.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
-                name: "Admins",
-                columns: table => new
-                {
-                    AdminID = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Email = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_Admins", x => x.AdminID);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "Questionnaires",
                 columns: table => new
                 {
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    Text = table.Column<string>(type: "nvarchar(max)", nullable: false)
+                    Text = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    IsField = table.Column<bool>(type: "bit", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -113,7 +100,7 @@ namespace RoadMan.Migrations
                         column: x => x.TrackId,
                         principalTable: "Tracks",
                         principalColumn: "TrackId",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -139,28 +126,48 @@ namespace RoadMan.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "Notifications",
+                name: "MotivationMessages",
                 columns: table => new
                 {
-                    NotificationID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    Message = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: false),
-                    UserID = table.Column<int>(type: "int", nullable: false),
-                    Timestamp = table.Column<DateTime>(type: "datetime2", nullable: false, defaultValueSql: "GETDATE()"),
-                    AdminID = table.Column<int>(type: "int", nullable: false)
+                    Message = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    UserId = table.Column<int>(type: "int", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Notifications", x => x.NotificationID);
+                    table.PrimaryKey("PK_MotivationMessages", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_Notifications_Admins_AdminID",
-                        column: x => x.AdminID,
-                        principalTable: "Admins",
-                        principalColumn: "AdminID",
+                        name: "FK_MotivationMessages_Users_UserId",
+                        column: x => x.UserId,
+                        principalTable: "Users",
+                        principalColumn: "UserID",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "UserRecommendations",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    UserId = table.Column<int>(type: "int", nullable: false),
+                    Level = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    TrackId = table.Column<int>(type: "int", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_UserRecommendations", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_UserRecommendations_Tracks_TrackId",
+                        column: x => x.TrackId,
+                        principalTable: "Tracks",
+                        principalColumn: "TrackId",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_Notifications_Users_UserID",
-                        column: x => x.UserID,
+                        name: "FK_UserRecommendations_Users_UserId",
+                        column: x => x.UserId,
                         principalTable: "Users",
                         principalColumn: "UserID",
                         onDelete: ReferentialAction.Cascade);
@@ -174,7 +181,6 @@ namespace RoadMan.Migrations
                         .Annotation("SqlServer:Identity", "1, 1"),
                     UserId = table.Column<int>(type: "int", nullable: false),
                     QuestionnaireId = table.Column<int>(type: "int", nullable: false),
-                    AnswerText = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     QuestionnaireAnswerId = table.Column<int>(type: "int", nullable: true)
                 },
                 constraints: table =>
@@ -189,12 +195,14 @@ namespace RoadMan.Migrations
                         name: "FK_UserQuestionnaireAnswers_Questionnaires_QuestionnaireId",
                         column: x => x.QuestionnaireId,
                         principalTable: "Questionnaires",
-                        principalColumn: "Id");
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_UserQuestionnaireAnswers_Users_UserId",
                         column: x => x.UserId,
                         principalTable: "Users",
-                        principalColumn: "UserID");
+                        principalColumn: "UserID",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -219,10 +227,47 @@ namespace RoadMan.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
+            migrationBuilder.CreateTable(
+                name: "UserRecommendationResources",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    UserRecommendationId = table.Column<int>(type: "int", nullable: false),
+                    ResourceId = table.Column<int>(type: "int", nullable: false),
+                    ProgressStatus = table.Column<int>(type: "int", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_UserRecommendationResources", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_UserRecommendationResources_TrackResources_ResourceId",
+                        column: x => x.ResourceId,
+                        principalTable: "TrackResources",
+                        principalColumn: "TrackResourceId",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_UserRecommendationResources_UserRecommendations_UserRecommendationId",
+                        column: x => x.UserRecommendationId,
+                        principalTable: "UserRecommendations",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
             migrationBuilder.CreateIndex(
                 name: "IX_JobResources_JobId",
                 table: "JobResources",
                 column: "JobId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_JobResources_Level",
+                table: "JobResources",
+                column: "Level");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Jobs_Title",
+                table: "Jobs",
+                column: "Title");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Jobs_TrackId",
@@ -230,14 +275,9 @@ namespace RoadMan.Migrations
                 column: "TrackId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Notifications_AdminID",
-                table: "Notifications",
-                column: "AdminID");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Notifications_UserID",
-                table: "Notifications",
-                column: "UserID");
+                name: "IX_MotivationMessages_UserId",
+                table: "MotivationMessages",
+                column: "UserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_QuestionnaireAnswers_QuestionnaireId",
@@ -245,9 +285,20 @@ namespace RoadMan.Migrations
                 column: "QuestionnaireId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_TrackResources_Level",
+                table: "TrackResources",
+                column: "Level");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_TrackResources_TrackId",
                 table: "TrackResources",
                 column: "TrackId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Tracks_Name",
+                table: "Tracks",
+                column: "Name",
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_UserQuestionnaireAnswers_QuestionnaireAnswerId",
@@ -265,6 +316,26 @@ namespace RoadMan.Migrations
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_UserRecommendationResources_ResourceId",
+                table: "UserRecommendationResources",
+                column: "ResourceId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_UserRecommendationResources_UserRecommendationId",
+                table: "UserRecommendationResources",
+                column: "UserRecommendationId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_UserRecommendations_TrackId",
+                table: "UserRecommendations",
+                column: "TrackId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_UserRecommendations_UserId_TrackId",
+                table: "UserRecommendations",
+                columns: new[] { "UserId", "TrackId" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Users_Email",
                 table: "Users",
                 column: "Email",
@@ -278,31 +349,34 @@ namespace RoadMan.Migrations
                 name: "JobResources");
 
             migrationBuilder.DropTable(
-                name: "Notifications");
-
-            migrationBuilder.DropTable(
-                name: "TrackResources");
+                name: "MotivationMessages");
 
             migrationBuilder.DropTable(
                 name: "UserQuestionnaireAnswers");
 
             migrationBuilder.DropTable(
-                name: "Jobs");
+                name: "UserRecommendationResources");
 
             migrationBuilder.DropTable(
-                name: "Admins");
+                name: "Jobs");
 
             migrationBuilder.DropTable(
                 name: "QuestionnaireAnswers");
 
             migrationBuilder.DropTable(
-                name: "Users");
+                name: "TrackResources");
+
+            migrationBuilder.DropTable(
+                name: "UserRecommendations");
+
+            migrationBuilder.DropTable(
+                name: "Questionnaires");
 
             migrationBuilder.DropTable(
                 name: "Tracks");
 
             migrationBuilder.DropTable(
-                name: "Questionnaires");
+                name: "Users");
         }
     }
 }

@@ -10,6 +10,8 @@ namespace RoadMan.Models.Questionnaires
         [Required]
         public string Text { get; set; } = string.Empty;
 
+        public bool IsField { get; set; }
+
         public ICollection<QuestionnaireAnswer> QuestionnaireAnswers { get; set; } = [];
     }
 }

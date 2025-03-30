@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace RoadMan.Models.Notification
+namespace RoadMan.Models.NotificationModel
 {
     public class MotivationMessage
     {
