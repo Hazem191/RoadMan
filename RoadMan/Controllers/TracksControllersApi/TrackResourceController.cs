@@ -7,7 +7,7 @@ using RoadMan.Models.TracksModel;
 
 namespace RoadMan.Controllers.TracksControllersApi
 {
-    [Authorize(Roles = "Admin")]
+    [Authorize(Policy = "AdminOnly")]
     [Route("api/[controller]")]
     [ApiController]
     public class TrackResourceController : ControllerBase

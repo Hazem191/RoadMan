@@ -6,7 +6,7 @@ using RoadMan.Models;
 using RoadMan.Models.Questionnaires;
 
 
-[Authorize(Roles = "Admin")]
+[Authorize(Policy = "AdminOnly")]
 [ApiController]
 [Route("api/[controller]")]
 public class QuestionnaireAnswerController : ControllerBase

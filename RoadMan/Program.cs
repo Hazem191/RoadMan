@@ -130,6 +130,12 @@ builder.Services.AddCors(options =>
     });
 });
 
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AdminOnly", policy =>
+        policy.RequireRole("Admin"));
+});
+
 builder.Services.AddSignalR();
 builder.Services.AddHangfire(config => config.UseSqlServerStorage(ConnectionString));
 builder.Services.AddHangfireServer();

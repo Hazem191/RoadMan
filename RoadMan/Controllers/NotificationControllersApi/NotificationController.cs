@@ -1,10 +1,14 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using RoadMan.Hubs;
 using RoadMan.Models;
 
 namespace RoadMan.Controllers.NotificationControllersApi
 {
+
+    [Authorize(Policy = "AdminOnly")]
+
     [Route("api/[controller]")]
     [ApiController]
     public class NotificationController : Controller
