@@ -6,7 +6,6 @@ using RoadMan.Dtos.Questionnaires;
 using RoadMan.Models;
 using RoadMan.Models.Questionnaires;
 
-[Authorize(Policy = "AdminOnly")]
 [ApiController]
 [Route("api/[controller]")]
 public class QuestionnaireController : ControllerBase

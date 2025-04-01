@@ -8,7 +8,6 @@ using RoadMan.Models.Questionnaires;
 namespace RoadMan.Controllers
 {
 
-    [Authorize(Policy = "AdminOnly")]
     [Route("api/[controller]")]
     [ApiController]
     public class UserQuestionnaireAnswerController : ControllerBase

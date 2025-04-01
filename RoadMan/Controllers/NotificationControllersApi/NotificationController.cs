@@ -7,7 +7,6 @@ using RoadMan.Models;
 namespace RoadMan.Controllers.NotificationControllersApi
 {
 
-    [Authorize(Policy = "AdminOnly")]
 
     [Route("api/[controller]")]
     [ApiController]

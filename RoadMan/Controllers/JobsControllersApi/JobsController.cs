@@ -8,7 +8,6 @@ using RoadMan.Models.JobsModel;
 
 namespace RoadMan.Controllers.JobsControllersApi
 {
-    [Authorize(Policy = "AdminOnly")]
     [Route("api/[controller]")]
     [ApiController]
     public class JobsController : Controller
