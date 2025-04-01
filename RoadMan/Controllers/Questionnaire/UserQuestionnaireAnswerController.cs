@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RoadMan.Dtos.Questionnaires;
 using RoadMan.Models;
@@ -6,6 +7,8 @@ using RoadMan.Models.Questionnaires;
 
 namespace RoadMan.Controllers
 {
+
+    [Authorize(Roles = "Admin")]
     [Route("api/[controller]")]
     [ApiController]
     public class UserQuestionnaireAnswerController : ControllerBase

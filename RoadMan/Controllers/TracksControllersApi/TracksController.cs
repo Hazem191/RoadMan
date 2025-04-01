@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RoadMan.Dtos.TracksDtos;
 using RoadMan.Models;
@@ -7,6 +8,7 @@ using RoadMan.Models.TracksModel;
 
 namespace RoadMan.Controllers.TracksControllersApi
 {
+    [Authorize(Roles = "Admin")]
     [Route("api/[controller]")]
     [ApiController]
     public class TracksController : ControllerBase
@@ -17,6 +19,7 @@ namespace RoadMan.Controllers.TracksControllersApi
                 _context = context;
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpGet]
         public async Task<ActionResult<IEnumerable<Track>>> GetTracks()
         {

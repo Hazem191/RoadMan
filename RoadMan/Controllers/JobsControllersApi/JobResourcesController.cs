@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RoadMan.Dtos.JobsDtos;
 using RoadMan.Dtos.JobsDtos.JobResource;
@@ -6,6 +7,8 @@ using RoadMan.Models;
 using RoadMan.Models.JobsModel;
 namespace RoadMan.Controllers.JobsControllersApi
 {
+    [Authorize(Roles = "Admin")]
+
     [Route("api/jobresources")]
     [ApiController]
     public class JobResourcesController : Controller
