@@ -19,10 +19,10 @@ namespace RoadMan.Models.JobsModel
         [Required, MaxLength(500)]
         public string Requirements { get; set; } = string.Empty;
 
-        public List<JobResource> JobResources { get; set;} = new List<JobResource>();
+        public virtual List<JobResource> JobResources { get; set;} = new List<JobResource>();
 
         [ForeignKey("Track")]
         public int TrackId { get; set; }
-        public Track Track { get; set; } // الربط بين الوظيفة والتراك
+        public virtual Track Track { get; set; } // الربط بين الوظيفة والتراك
     }
 }

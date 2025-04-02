@@ -1,0 +1,477 @@
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Newtonsoft.Json.Serialization;
+using RoadMan.Dtos.Recommendations;
+using RoadMan.Dtos.Recommentations;
+using RoadMan.Models;
+using RoadMan.Models.Questionnaires;
+using RoadMan.Models.RecommendationModel;
+using RoadMan.Models.RecommendationModel.Quizzes;
+using RoadMan.Models.TracksModel;
+using System.Security.Claims;
+using System.Text;
+
+namespace RoadMan.Controllers.RecommentationApi
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    public class Recommendation(ApplicationDbContext context, IConfiguration configuration) : ControllerBase
+    {
+        [Authorize]
+        [HttpPost]
+        public async Task<IActionResult> AddRecommendation([FromBody] UserQuestionnaireAnswersDto model, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var user = await GetUserAsync();
+
+                await SaveUserAnswersAsync(model, user, cancellationToken);
+
+                var userAnswers = await GetUserAnswersAsync(user.UserID, cancellationToken);
+
+                //TODO: Decide if get tracks or jobs - Purpose
+                var questionTypes = ExtractQuestionTypes(userAnswers);
+
+                if (questionTypes.purpose == Purpose.Skill)
+                {
+                    var track = await GetTrackAsync(questionTypes.field, cancellationToken);
+
+                    var trackResources = await GetTrackResourcesAsync(track, questionTypes.language, questionTypes.contentType, cancellationToken);
+
+                    var requestRecommendationBody = PrepareRecommendationAIRequest(userAnswers, trackResources, 5);
+
+                    var recommendationsAI = await CallGeminiAPIAsync<RecommendationDto>(requestRecommendationBody);
+
+                    var requestQuizBody = PrepareQuizAIRequest(track.Name, 10);
+
+                    var quizQuestionsAI = await CallGeminiAPIAsync<IEnumerable<QuizQuestionDto>>(requestQuizBody);
+
+                    var userRecommendation = await SaveUserRecommendationAsync(track, recommendationsAI, user.UserID, cancellationToken);
+
+                    var recommendationQuiz = await SaveRecommendationQuizAsync(userRecommendation.Id, null, track.Name, quizQuestionsAI, cancellationToken);
+
+                    var result = MapRecommendationResponse(userRecommendation, recommendationQuiz);
+
+                    return Ok(result);
+                }
+
+                return Ok();
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        [Authorize]
+        [HttpGet]
+        public async Task<IActionResult> GetRecommendation(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var user = await GetUserAsync();
+
+                var userRecommendation = await GetUserRecommendationAsync(user.UserID, cancellationToken);
+
+                var recommendationQuiz = await GetRecommendationQuizAsync(userRecommendation.Id, cancellationToken);
+
+                var result = MapRecommendationResponse(userRecommendation, recommendationQuiz);
+
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        [Authorize]
+        [HttpGet("Final-Quiz")]
+        public async Task<IActionResult> GetQuiz(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var user = await GetUserAsync();
+
+                var userRecommendation = await GetUserRecommendationAsync(user.UserID, cancellationToken);
+
+                var recommendationQuiz = await GetRecommendationQuizAsync(userRecommendation.Id, cancellationToken);
+
+                var result = MapQuizeResponse(recommendationQuiz);
+
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        #region Private Methods
+
+        private (Purpose purpose, Language language, ContentType contentType, string field) ExtractQuestionTypes(IEnumerable<UserAnswersDto> userAnswers)
+        {
+            var purposeAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.Purpose)?.Answer;
+
+            if (purposeAnswer == null)
+                throw new Exception("purpose not found");
+
+            var languageAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.Language)?.Answer;
+
+            if (languageAnswer == null)
+                throw new Exception("language not found");
+
+            var contentTypeAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.ContentType)?.Answer;
+
+            if (contentTypeAnswer == null)
+                throw new Exception("contentType not found");
+
+            var fieldAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.Field)?.Answer;
+
+            if (fieldAnswer == null)
+                throw new Exception("field not found");
+
+            return (
+                    purposeAnswer.Contains(Purpose.Skill.ToString(), StringComparison.CurrentCultureIgnoreCase) ? Purpose.Skill : Purpose.Job,
+                    (Language)Enum.Parse(typeof(Language), languageAnswer),
+                    (ContentType)Enum.Parse(typeof(ContentType), contentTypeAnswer),
+                    fieldAnswer
+                );
+        }
+
+        private async Task<User> GetUserAsync()
+        {
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userIdClaim))
+                throw new Exception("User ID claim is missing.");
+
+            if (!int.TryParse(userIdClaim, out var userId))
+                throw new Exception("Invalid User ID.");
+
+            var user = await context.Users.FindAsync(userId);
+
+            return user == null
+                ? throw new Exception("User not found.")
+                : user;
+        }
+
+        private async Task SaveUserAnswersAsync(UserQuestionnaireAnswersDto model, User user, CancellationToken cancellationToken)
+        {
+            var oldAnswers = await context.UserQuestionnaireAnswers
+                 .Where(a => a.UserId == user.UserID)
+                 .ToListAsync(cancellationToken);
+
+            if (oldAnswers.Any())
+            {
+                context.UserQuestionnaireAnswers.RemoveRange(oldAnswers);
+                await context.SaveChangesAsync(cancellationToken);
+            }
+
+            user.UserAnswers = model.UserAnswers
+                .Select(item => new UserQuestionnaireAnswer
+                {
+                    QuestionnaireId = item.QuestionId,
+                    QuestionnaireAnswerId = item.AnswerId,
+                    UserId = user.UserID,
+                }).ToList();
+
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        private async Task<Track> GetTrackAsync(string field, CancellationToken cancellationToken)
+        {
+            var track = await context.Tracks
+                .FirstOrDefaultAsync(c => c.Name == field, cancellationToken);
+
+            return track == null
+                ? throw new Exception("Track not found")
+                : track;
+        }
+
+        private async Task<IEnumerable<TrackResource>> GetTrackResourcesAsync(Track track, Language language, ContentType contentType, CancellationToken cancellationToken)
+        {
+            var trackResources = await context.TrackResources
+                .Where(c => c.Track.TrackId == track!.TrackId
+                            && c.Language == language.ToString()
+                            && c.TypeOfContent == contentType.ToString())
+                .ToListAsync(cancellationToken);
+
+            return trackResources == null
+                ? throw new Exception("TrackResources not found")
+                : trackResources;
+        }
+
+        private async Task<IEnumerable<UserAnswersDto>> GetUserAnswersAsync(int userId, CancellationToken cancellationToken)
+        {
+            return await context.Users
+                .Where(c => c.UserID == userId)
+                .SelectMany(c => c.UserAnswers)
+                .Select(c => new UserAnswersDto(c.Questionnaire.Text, c.QuestionnaireAnswer.Text, c.Questionnaire.QuestionType))
+                .ToListAsync(cancellationToken);
+        }
+
+        private async Task<UserRecommendation> GetUserRecommendationAsync(int userId, CancellationToken cancellationToken)
+        {
+            var userRecommendations = await context.UserRecommendations
+                .FirstOrDefaultAsync(c => c.UserId == userId, cancellationToken);
+
+            return userRecommendations == null
+                ? throw new Exception("No track recommendation found for this user.")
+                : userRecommendations;
+        }
+
+        private async Task<Quiz> GetRecommendationQuizAsync(int recommendationId, CancellationToken cancellationToken)
+        {
+            var recommendationQuiz = await context.Quizzes
+              .Include(c => c.Questions)
+              .ThenInclude(c => c.Answers)
+              .FirstOrDefaultAsync(c => c.UserRecommendationId == recommendationId && !c.UserRecommendationResourceId.HasValue, cancellationToken);
+
+            return recommendationQuiz == null
+                ? throw new Exception("No recommendation quize found.")
+                : recommendationQuiz;
+        }
+
+        private async Task<UserRecommendation> SaveUserRecommendationAsync(Track track, RecommendationDto recommendationsAI, int userId, CancellationToken cancellationToken)
+        {
+            var oldUserRecommendations = await context.UserRecommendations
+                .Include(c => c.Quizzes)
+                .Include(c => c.UserRecommendationResources)
+                .ThenInclude(c => c.Quizzes)
+                .Where(a => a.UserId == userId)
+                .ToListAsync(cancellationToken);
+
+            if (oldUserRecommendations.Any())
+            {
+                context.UserRecommendations.RemoveRange(oldUserRecommendations);
+
+                await context.SaveChangesAsync(cancellationToken);
+            }
+
+            var userRecommendation = new UserRecommendation
+            {
+                Level = recommendationsAI!.UserLevel,
+                TrackId = track!.TrackId,
+                UserId = userId,
+                UserRecommendationResources = recommendationsAI.Resources
+                .Select(resource => new UserRecommendationResource { ResourceId = resource.Id }).ToList()
+            };
+
+            await context.AddAsync(userRecommendation, cancellationToken);
+
+            await context.SaveChangesAsync(cancellationToken);
+
+            foreach (var resourceAI in recommendationsAI.Resources)
+            {
+                var userRecommendationResource = userRecommendation.UserRecommendationResources.First(c => c.ResourceId == resourceAI.Id);
+
+                await SaveRecommendationQuizAsync(userRecommendation.Id, userRecommendationResource.Id, resourceAI.Description, resourceAI.Questions, cancellationToken);
+            }
+
+            return userRecommendation;
+        }
+
+        private async Task<Quiz> SaveRecommendationQuizAsync(int recommendationId, int? recommendationResourceId, string key, IEnumerable<QuizQuestionDto> quizQuestions, CancellationToken cancellationToken)
+        {
+            var quiz = new Quiz
+            {
+                Title = $"Quiz For {key}",
+                UserRecommendationId = recommendationId,
+                UserRecommendationResourceId = recommendationResourceId,
+                Questions = quizQuestions.Select(question => new QuizQuestion
+                {
+                    Text = question.Question,
+                    Answers = question.Answers.OrderBy(c => Guid.NewGuid().ToString()).Select(answer => new QuizQuestionAnswer
+                    {
+                        Text = answer.Text,
+                        IsCorrect = answer.IsCorrect,
+                    })
+                    .ToList()
+                })
+                .ToList()
+            };
+
+            await context.AddAsync(quiz, cancellationToken);
+
+            await context.SaveChangesAsync(cancellationToken);
+
+            return quiz;
+        }
+
+        private static object MapRecommendationResponse(UserRecommendation userRecommendation, Quiz quiz)
+        {
+            return new
+            {
+                userRecommendation.Level,
+                trackId = userRecommendation.Track.TrackId,
+                trackName = userRecommendation.Track.Name,
+                learningPath = userRecommendation.UserRecommendationResources
+                .Select((item, index) => new
+                {
+                    lessonNumber = index + 1,
+                    item.ProgressStatus,
+                    item.TrackResource.Url,
+                    item.TrackResource.Level,
+                    item.TrackResource.Language,
+                    item.TrackResource.TypeOfContent,
+                    item.TrackResource.EstimatedDuration,
+                    quiz = MapQuizeResponse(userRecommendation.Quizzes.FirstOrDefault() ?? new Quiz())
+                }),
+                quiz = MapQuizeResponse(quiz)
+            };
+        }
+
+        private static object MapQuizeResponse(Quiz quiz)
+        {
+            return new
+            {
+                quiz.Title,
+                quiz.CreatedAt,
+                questions = quiz.Questions.Select(question => new
+                {
+                    question.Text,
+                    answers = question.Answers.Select(answer => new
+                    {
+                        answer.Text,
+                        answer.IsCorrect
+                    })
+                })
+            };
+        }
+
+        private static dynamic PrepareRecommendationAIRequest(IEnumerable<UserAnswersDto> userAnswers, IEnumerable<TrackResource> trackResources, int numberOfQuestions)
+        {
+            var userAnswersText = string.Join("\n", userAnswers.Select(c => $"{c.Questionnaire} {c.Answer}"));
+
+            var trackResourcesText = JsonConvert.SerializeObject(
+                trackResources.Select(c => new { c.TrackResourceId, c.Level, c.Url }),
+                new JsonSerializerSettings
+                {
+                    Formatting = Formatting.None,
+                    ReferenceLoopHandling = ReferenceLoopHandling.Ignore,
+                    ContractResolver = new DefaultContractResolver
+                    {
+                        NamingStrategy = new CamelCaseNamingStrategy()
+                    }
+                });
+
+            var jsonSchema = """
+                       {"$schema":"http://json-schema.org/draft-07/schema","type":"object","properties":{"userLevel":{"type":"string","enum":["Beginner","Intermediate","Advanced"]},"resources":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"},"description":{"type":"string"},"questions":{"type":"array","items":{"type":"object","properties":{"question":{"type":"string"},"answers":{"type":"array","items":{"type":"object","properties":{"text":{"type":"string"},"isCorrect":{"type":"boolean"}},"required":["text","isCorrect"]}}},"required":["question","answers"]}}},"required":["id","description","questions"]}}},"required":["userLevel","resources"]}
+                       """;
+
+            var requestBody = new
+            {
+                contents = new[]
+                    {
+                    new
+                    {
+                        role = "user",
+                        parts = new[]
+                        {
+                            new
+                            {
+                                text = $"""
+                            Based on the following user input:
+                            - User preferences: {userAnswersText}
+                            - Track Resource: {trackResourcesText}
+
+                            Suggest the most suitable learning track based Resource and retrieve Ids in JSON format just only json response
+                            and Generate quiz {numberOfQuestions} questions related to the resource. Each question should have 3 answer options
+                            and one of them is correct answer random:
+                            {jsonSchema}
+                            """
+                            }
+                        }
+                    }
+                }
+            };
+
+            return requestBody;
+        }
+
+        private static dynamic PrepareQuizAIRequest(string keyName, int numberOfQuestions)
+        {
+            var jsonSchema = """
+                        {"$schema":"http://json-schema.org/draft-07/schema","type":"array","items":{"type":"object","properties":{"question":{"type":"string"},"answers":{"type":"array","items":{"type":"object","properties":{"text":{"type":"string"},"isCorrect":{"type":"boolean"}},"required":["text","isCorrect"]}}},"required":["question","answers"]}}
+                        """;
+
+            var requestBody = new
+            {
+                contents = new[]
+                {
+                    new
+                    {
+                        role = "user",
+                        parts = new[]
+                        {
+                            new
+                            {
+                                text = $"""
+                                Based on the following key name:
+                                - Key Name: {keyName}
+
+                                Generate quiz {numberOfQuestions} questions related to the track. Each question should have 3 answer options
+                                and one of them is correct answer random in JSON format just only json response:
+                                {jsonSchema}
+                                """
+                            }
+                        }
+                    }
+                }
+            };
+
+            return requestBody;
+        }
+
+        private async Task<TResult> CallGeminiAPIAsync<TResult>(dynamic requestBody)
+        {
+            var jsonRequest = JsonConvert.SerializeObject(requestBody);
+
+            var content = new StringContent(jsonRequest, Encoding.UTF8, "application/json");
+
+            var apiKey = configuration["Gemeni:ApiKey"];
+
+            var apiUrl = configuration["Gemeni:ApiUrl"]!;
+
+            var geminiUrl = string.Format(apiUrl, apiKey);
+
+            var client = new HttpClient();
+
+            // 🛠️ Generate cURL command
+            var curlCommand = $"""
+                curl -X POST "{geminiUrl}" \
+                -H "Content-Type: application/json" \
+                -d '{jsonRequest}'
+                """;
+
+            Console.WriteLine("Generated cURL Command:");
+            Console.WriteLine(curlCommand);
+
+            var response = await client.PostAsync(geminiUrl, content);
+
+            if (!response.IsSuccessStatusCode)
+                throw new Exception("Error in GET Request");
+
+            var responseText = await response.Content.ReadAsStringAsync();
+
+            JObject responseObject = JObject.Parse(responseText);
+
+            var rawJson = responseObject["candidates"]?
+                .FirstOrDefault()?["content"]?["parts"]?
+                .FirstOrDefault()?["text"]?
+                .ToString();
+
+            if (string.IsNullOrEmpty(rawJson))
+                throw new Exception("Error in Parse rawJson");
+
+            rawJson = rawJson.Trim().Replace("```json", "").Replace("```", "");
+
+            return JsonConvert.DeserializeObject<TResult>(rawJson) ?? throw new Exception("Can not parse to object");
+        }
+
+        #endregion Private Methods
+    }
+}

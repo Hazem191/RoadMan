@@ -10,6 +10,7 @@ using System.Text;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize(Roles = "Admin")]
 public class AdminController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
@@ -21,8 +22,6 @@ public class AdminController : ControllerBase
         _config = config;
     }
 
-    // استرجاع جميع الإداريين (محتاج توكن)
-    [Authorize(Roles = "Admin")]
     [HttpGet]
     public async Task<ActionResult<IEnumerable<Admin>>> GetAdmins()
     {
@@ -31,8 +30,6 @@ public class AdminController : ControllerBase
         return Ok(admins);
     }
 
-    // تسجيل أدمن جديد (بدون توكن)
-    [AllowAnonymous]
     [HttpPost]
     public async Task<ActionResult<object>> CreateAdmin(AdminRegisterDto adminDto)
     {

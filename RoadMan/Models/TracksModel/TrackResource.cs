@@ -14,11 +14,20 @@ namespace RoadMan.Models.TracksModel
 
         [Required, MaxLength(50)]
         public string Language { get; set; } = string.Empty;
+
         [Required]
         public string Url { get; set; } = string.Empty;
 
+        [Required]
+        public string Description { get; set; } = string.Empty;
+
+        [Required, MaxLength(20)]
+        public string TypeOfContent { get; set; } = string.Empty; 
+
+        public int EstimatedDuration { get; set; } 
+
         [ForeignKey("Track")]
         public int TrackId { get; set; }
-        public Track Track { get; set; } 
+        public virtual Track Track { get; set; } 
     }
 }

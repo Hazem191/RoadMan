@@ -12,6 +12,6 @@ namespace RoadMan.Models.Questionnaires
 
         public int QuestionnaireId { get; set; }
 
-        public Questionnaire Questionnaire { get; set; } = null!;
+        public virtual Questionnaire Questionnaire { get; set; } = null!;
     }
 }

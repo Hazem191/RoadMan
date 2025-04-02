@@ -10,8 +10,35 @@ namespace RoadMan.Models.Questionnaires
         [Required]
         public string Text { get; set; } = string.Empty;
 
-        public bool IsField { get; set; }
+        public QuestionType QuestionType { get; set; }
 
-        public ICollection<QuestionnaireAnswer> QuestionnaireAnswers { get; set; } = [];
+        public virtual ICollection<QuestionnaireAnswer> QuestionnaireAnswers { get; set; } = [];
+    }
+
+    public enum QuestionType
+    {
+        Purpose = 1,
+        Field = 2,
+        Language = 3,
+        ContentType = 4
+    }
+
+    public enum Purpose
+    {
+        Skill = 1,
+        Job = 2
+    }
+
+    public enum Language
+    {
+        English = 1,
+        Arabic = 2
+    }
+
+    public enum ContentType
+    {
+        Visual = 1,
+        Interactive = 2,
+        Textual = 3
     }
 }

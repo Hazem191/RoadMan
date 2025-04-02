@@ -18,7 +18,7 @@ var ConnectionString = builder.Configuration.GetConnectionString("DefaultConnect
 var MyAllowSpecificOrigins = "_myAllowSpecificOrigins";
 
 // Add services to the container.
-builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(ConnectionString));
+builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(ConnectionString).UseLazyLoadingProxies());
 builder.Services.AddControllers();
 builder.Services.AddHttpClient();
 builder.Services.AddControllersWithViews();
@@ -130,11 +130,11 @@ builder.Services.AddCors(options =>
     });
 });
 
-builder.Services.AddAuthorization(options =>
-{
-    options.AddPolicy("AdminOnly", policy =>
-        policy.RequireRole("Admin"));
-});
+//builder.Services.AddAuthorization(options =>
+//{
+//    options.AddPolicy("AdminOnly", policy =>
+//        policy.RequireRole("Admin"));
+//});
 
 builder.Services.AddSignalR();
 builder.Services.AddHangfire(config => config.UseSqlServerStorage(ConnectionString));

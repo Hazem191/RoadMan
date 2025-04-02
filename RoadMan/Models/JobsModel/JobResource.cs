@@ -20,6 +20,6 @@ namespace RoadMan.Models.JobsModel
 
         [ForeignKey("Job")]
         public int JobId { get; set; }
-        public Job Job { get; set; } // الربط بين مصدر الوظيفة والوظيفة نفسها
+        public virtual Job Job { get; set; } // الربط بين مصدر الوظيفة والوظيفة نفسها
     }
 }

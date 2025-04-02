@@ -1,4 +1,5 @@
-﻿using RoadMan.Models.TracksModel;
+﻿using RoadMan.Models.RecommendationModel.Quizzes;
+using RoadMan.Models.TracksModel;
 using System.ComponentModel.DataAnnotations;
 
 namespace RoadMan.Models.RecommendationModel
@@ -14,8 +15,10 @@ namespace RoadMan.Models.RecommendationModel
 
         public int TrackId { get; set; }
 
-        public User User { get; set; } = null!;
-        public Track Track { get; set; } = null!;
-        public ICollection<UserRecommendationResources> userRecommendationResources { get; set; } = [];
+        public virtual User User { get; set; } = null!;
+        public virtual Track Track { get; set; } = null!;
+
+        public virtual ICollection<UserRecommendationResource> UserRecommendationResources { get; set; } = [];
+        public virtual ICollection<Quiz> Quizzes { get; set; } = [];
     }
 }

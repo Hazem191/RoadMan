@@ -14,6 +14,6 @@ namespace RoadMan.Models.NotificationModel
 
         // إضافة ارتباط إلى المستخدم
         public int UserId { get; set; }
-        public User User { get; set; }  // ارتباط بالـ User
+        public virtual User User { get; set; }  // ارتباط بالـ User
     }
 }

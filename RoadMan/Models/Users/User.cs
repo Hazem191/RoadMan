@@ -36,9 +36,9 @@ public class User
 
     // Navigation Properties
 
-    public ICollection<MotivationMessage> MotivationMessages { get; set; } = [];
-    public ICollection<UserQuestionnaireAnswer> UserAnswers { get; set; } = [];
+    public virtual ICollection<MotivationMessage> MotivationMessages { get; set; } = [];
+    public virtual ICollection<UserQuestionnaireAnswer> UserAnswers { get; set; } = [];
 
-    public ICollection<UserRecommendation> UserRecommendations { get; set; } = [];
+    public virtual ICollection<UserRecommendation> UserRecommendations { get; set; } = [];
 }
 

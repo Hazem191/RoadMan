@@ -44,7 +44,8 @@ public class AdminAuthController : ControllerBase
             Subject = new ClaimsIdentity(new[]
             {
             new Claim(ClaimTypes.NameIdentifier, admin.AdminID.ToString()),
-            new Claim(ClaimTypes.Email, admin.Email)
+            new Claim(ClaimTypes.Email, admin.Email),
+            new Claim(ClaimTypes.Role, "Admin")
         }),
             Expires = DateTime.UtcNow.AddHours(2),
             Issuer = _config["Jwt:Issuer"],
@@ -56,4 +57,3 @@ public class AdminAuthController : ControllerBase
         return tokenHandler.WriteToken(token);
     }
 }
-

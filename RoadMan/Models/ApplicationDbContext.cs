@@ -1,9 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using RoadMan.Models.JobsModel;
 using RoadMan.Models.NotificationModel;
 using RoadMan.Models.Questionnaires;
 using RoadMan.Models.RecommendationModel;
+using RoadMan.Models.RecommendationModel.Quizzes;
 using RoadMan.Models.TracksModel;
 
 namespace RoadMan.Models
@@ -88,19 +88,19 @@ namespace RoadMan.Models
                 entity.HasIndex(ur => new { ur.UserId, ur.TrackId });
             });
 
-            modelBuilder.Entity<UserRecommendationResources>(entity =>
+            modelBuilder.Entity<UserRecommendationResource>(entity =>
             {
                 entity.HasKey(urr => urr.Id);
 
                 entity.HasOne(urr => urr.UserRecommendation)
-                      .WithMany(ur => ur.userRecommendationResources)
+                      .WithMany(ur => ur.UserRecommendationResources)
                       .HasForeignKey(urr => urr.UserRecommendationId)
-                      .OnDelete(DeleteBehavior.Restrict); 
+                      .OnDelete(DeleteBehavior.Cascade);
 
                 entity.HasOne(urr => urr.TrackResource)
                       .WithMany()
                       .HasForeignKey(urr => urr.ResourceId)
-                      .OnDelete(DeleteBehavior.Cascade);
+                      .OnDelete(DeleteBehavior.NoAction);
             });
 
             modelBuilder.Entity<UserQuestionnaireAnswer>(entity =>
@@ -115,10 +115,25 @@ namespace RoadMan.Models
                 entity.HasKey(m => m.Id);
                 entity.HasIndex(m => m.UserId);
             });
+
+            modelBuilder.Entity<Quiz>(entity =>
+            {
+                entity
+                    .HasIndex(c => new { c.UserRecommendationId, c.UserRecommendationResourceId })
+                    .IsUnique();
+
+                entity
+                 .HasOne(c => c.UserRecommendationResource)
+                 .WithMany(x => x.Quizzes)
+                 .HasForeignKey(c => c.UserRecommendationResourceId)
+                 .OnDelete(DeleteBehavior.NoAction);
+            });
+             
         }
 
         // ✅ DbSets
         public DbSet<Admin> Admins { get; set; }
+
         public DbSet<User> Users { get; set; }
         public DbSet<Job> Jobs { get; set; }
         public DbSet<JobResource> JobResources { get; set; }
@@ -128,7 +143,11 @@ namespace RoadMan.Models
         public DbSet<QuestionnaireAnswer> QuestionnaireAnswers { get; set; }
         public DbSet<UserQuestionnaireAnswer> UserQuestionnaireAnswers { get; set; }
         public DbSet<UserRecommendation> UserRecommendations { get; set; }
-        public DbSet<UserRecommendationResources> UserRecommendationResources { get; set; }
+        public DbSet<UserRecommendationResource> UserRecommendationResources { get; set; }
         public DbSet<MotivationMessage> MotivationMessages { get; set; }
+
+        public DbSet<Quiz> Quizzes { get; set; }
+        public DbSet<QuizQuestion> QuizQuestions { get; set; }
+        public DbSet<QuizQuestionAnswer> QuizQuestionAnswers { get; set; }
     }
 }

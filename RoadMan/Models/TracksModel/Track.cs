@@ -18,9 +18,9 @@ namespace RoadMan.Models.TracksModel
         public string Description { get; set; } = string.Empty;
 
         // One-to-Many  Track و TrackResource
-        public List<TrackResource> TrackResources { get; set; } = new List<TrackResource>();
+        public virtual List<TrackResource> TrackResources { get; set; } = new List<TrackResource>();
 
         // Many-to-One Job و Track
-        public ICollection<Job> Jobs { get; set; } = new List<Job>();
+        public virtual ICollection<Job> Jobs { get; set; } = new List<Job>();
     }
 }

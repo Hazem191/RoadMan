@@ -13,8 +13,8 @@ namespace RoadMan.Models.Questionnaires
 
         // تخزين ID الإجابة المختارة
         public int? QuestionnaireAnswerId { get; set; }
-        public User User { get; set; } = null!;
-        public Questionnaire Questionnaire { get; set; } = null!;
-        public QuestionnaireAnswer QuestionnaireAnswer { get; set; } = null!;
+        public virtual User User { get; set; } = null!;
+        public virtual Questionnaire Questionnaire { get; set; } = null!;
+        public virtual QuestionnaireAnswer QuestionnaireAnswer { get; set; } = null!;
     }
 }
