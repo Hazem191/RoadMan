@@ -419,7 +419,9 @@ namespace RoadMan.Controllers.RecommentationApi
                 item.JobResource.WorkModel,
                 item.JobResource.JobType,
                 item.JobResource.JobDetails,
-                item.JobResource.JobResponsibilities
+                item.JobResource.JobResponsibilities,
+                item.JobResource.Company
+
             });
         }
         private static dynamic PrepareRecommendationAIRequest(IEnumerable<UserAnswersDto> userAnswers, IEnumerable<TrackResource> trackResources, int numberOfQuestions)

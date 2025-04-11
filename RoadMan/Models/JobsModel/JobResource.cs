@@ -19,6 +19,7 @@ namespace RoadMan.Models.JobsModel
         public string Url { get; set; } = string.Empty;
         public string Salary { get; set; } = string.Empty;
         public string Location { get; set; } = string.Empty;
+        public string Company { get; set; } = string.Empty;
         public string WorkModel { get; set; } = string.Empty;//(Remotly , etc)
         public string JobResponsibilities { get; set; } = string.Empty;
         public string JobDetails { get; set; } = string.Empty;
