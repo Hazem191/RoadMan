@@ -95,8 +95,20 @@ namespace RoadMan.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("JobResourceId"));
 
+                    b.Property<string>("JobDetails")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("JobId")
                         .HasColumnType("int");
+
+                    b.Property<string>("JobResponsibilities")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("JobType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Language")
                         .IsRequired()
@@ -108,7 +120,19 @@ namespace RoadMan.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Salary")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WorkModel")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
@@ -320,6 +344,29 @@ namespace RoadMan.Migrations
                     b.HasIndex("UserId", "TrackId");
 
                     b.ToTable("UserRecommendations");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.RecommendationModel.UserRecommendationJob", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("JobId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserRecommendationId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("UserRecommendationId");
+
+                    b.ToTable("UserRecommendationJobs");
                 });
 
             modelBuilder.Entity("RoadMan.Models.RecommendationModel.UserRecommendationResource", b =>
@@ -550,13 +597,14 @@ namespace RoadMan.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("RoadMan.Models.RecommendationModel.UserRecommendationResource", "userRecommendationResource")
+                    b.HasOne("RoadMan.Models.RecommendationModel.UserRecommendationResource", "UserRecommendationResource")
                         .WithMany("Quizzes")
-                        .HasForeignKey("UserRecommendationResourceId");
+                        .HasForeignKey("UserRecommendationResourceId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("UserRecommendation");
 
-                    b.Navigation("userRecommendationResource");
+                    b.Navigation("UserRecommendationResource");
                 });
 
             modelBuilder.Entity("RoadMan.Models.RecommendationModel.Quizzes.QuizQuestion", b =>
@@ -598,6 +646,23 @@ namespace RoadMan.Migrations
                     b.Navigation("Track");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.RecommendationModel.UserRecommendationJob", b =>
+                {
+                    b.HasOne("RoadMan.Models.JobsModel.JobResource", "JobResource")
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RoadMan.Models.RecommendationModel.UserRecommendation", null)
+                        .WithMany("UserRecommendationJobs")
+                        .HasForeignKey("UserRecommendationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("JobResource");
                 });
 
             modelBuilder.Entity("RoadMan.Models.RecommendationModel.UserRecommendationResource", b =>
@@ -653,6 +718,8 @@ namespace RoadMan.Migrations
             modelBuilder.Entity("RoadMan.Models.RecommendationModel.UserRecommendation", b =>
                 {
                     b.Navigation("Quizzes");
+
+                    b.Navigation("UserRecommendationJobs");
 
                     b.Navigation("UserRecommendationResources");
                 });

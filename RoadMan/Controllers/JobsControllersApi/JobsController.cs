@@ -58,7 +58,15 @@ namespace RoadMan.Controllers.JobsControllersApi
                     Title = j.Title,
                     Description = j.Description,
                     TrackId = j.TrackId,
-                    TrackName = j.Track.Name
+                    TrackName = j.Track.Name,
+                    JobResources = j.JobResources.Select(r => new JobResourceDTO
+                    {
+                        JobResourceId = r.JobResourceId,
+                        Level = r.Level,
+                        Language = r.Language,
+                        Url = r.Url
+                    })
+                    .ToList()
                 })
                 .FirstOrDefaultAsync();
 

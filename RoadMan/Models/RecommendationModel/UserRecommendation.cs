@@ -19,6 +19,7 @@ namespace RoadMan.Models.RecommendationModel
         public virtual Track Track { get; set; } = null!;
 
         public virtual ICollection<UserRecommendationResource> UserRecommendationResources { get; set; } = [];
+        public virtual ICollection<UserRecommendationJob> UserRecommendationJobs { get; set; } = [];
         public virtual ICollection<Quiz> Quizzes { get; set; } = [];
     }
 }

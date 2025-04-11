@@ -17,6 +17,12 @@ namespace RoadMan.Models.JobsModel
 
         [Required]
         public string Url { get; set; } = string.Empty;
+        public string Salary { get; set; } = string.Empty;
+        public string Location { get; set; } = string.Empty;
+        public string WorkModel { get; set; } = string.Empty;//(Remotly , etc)
+        public string JobResponsibilities { get; set; } = string.Empty;
+        public string JobDetails { get; set; } = string.Empty;
+        public string JobType { get; set; } = string.Empty; //(part-time , full-time,etc)
 
         [ForeignKey("Job")]
         public int JobId { get; set; }

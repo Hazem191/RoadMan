@@ -35,10 +35,10 @@ namespace RoadMan.Controllers.RecommentationApi
                 //TODO: Decide if get tracks or jobs - Purpose
                 var questionTypes = ExtractQuestionTypes(userAnswers);
 
+                var track = await GetTrackAsync(questionTypes.field, cancellationToken);
+
                 if (questionTypes.purpose == Purpose.Skill)
                 {
-                    var track = await GetTrackAsync(questionTypes.field, cancellationToken);
-
                     var trackResources = await GetTrackResourcesAsync(track, questionTypes.language, questionTypes.contentType, cancellationToken);
 
                     var requestRecommendationBody = PrepareRecommendationAIRequest(userAnswers, trackResources, 5);
@@ -53,9 +53,15 @@ namespace RoadMan.Controllers.RecommentationApi
 
                     var recommendationQuiz = await SaveRecommendationQuizAsync(userRecommendation.Id, null, track.Name, quizQuestionsAI, cancellationToken);
 
-                    var result = MapRecommendationResponse(userRecommendation, recommendationQuiz);
+                    var userRecommendationJobs = await SaveRecommendationJobsAsync(userRecommendation, cancellationToken);
+
+                    var result = MapRecommendationResponse(userRecommendation, recommendationQuiz, userRecommendationJobs);
 
                     return Ok(result);
+                }
+                else
+                {
+
                 }
 
                 return Ok();
@@ -78,7 +84,9 @@ namespace RoadMan.Controllers.RecommentationApi
 
                 var recommendationQuiz = await GetRecommendationQuizAsync(userRecommendation.Id, cancellationToken);
 
-                var result = MapRecommendationResponse(userRecommendation, recommendationQuiz);
+                var userRecommendationJobs = await GetRecommendationJobsAsync(userRecommendation.Id, cancellationToken);
+
+                var result = MapRecommendationResponse(userRecommendation, recommendationQuiz, userRecommendationJobs);
 
                 return Ok(result);
             }
@@ -101,6 +109,28 @@ namespace RoadMan.Controllers.RecommentationApi
                 var recommendationQuiz = await GetRecommendationQuizAsync(userRecommendation.Id, cancellationToken);
 
                 var result = MapQuizeResponse(recommendationQuiz);
+
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        [Authorize]
+        [HttpGet("Jobs")]
+        public async Task<IActionResult> GetJobs(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var user = await GetUserAsync();
+
+                var userRecommendation = await GetUserRecommendationAsync(user.UserID, cancellationToken);
+
+                var userRecommendationJobs = await GetRecommendationJobsAsync(userRecommendation.Id, cancellationToken);
+
+                var result = MapJobsResponse(userRecommendationJobs);
 
                 return Ok(result);
             }
@@ -235,6 +265,15 @@ namespace RoadMan.Controllers.RecommentationApi
                 : recommendationQuiz;
         }
 
+        private async Task<IEnumerable<UserRecommendationJob>> GetRecommendationJobsAsync(int recommendationId, CancellationToken cancellationToken)
+        {
+            var userRecommendationJobs = await context.UserRecommendationJobs
+              .Where(c => c.UserRecommendationId == recommendationId)
+              .ToListAsync(cancellationToken);
+
+            return userRecommendationJobs;
+        }
+
         private async Task<UserRecommendation> SaveUserRecommendationAsync(Track track, RecommendationDto recommendationsAI, int userId, CancellationToken cancellationToken)
         {
             var oldUserRecommendations = await context.UserRecommendations
@@ -246,6 +285,10 @@ namespace RoadMan.Controllers.RecommentationApi
 
             if (oldUserRecommendations.Any())
             {
+                var oldUserRecommendationJobs = oldUserRecommendations.SelectMany(c => c.UserRecommendationJobs).ToList();
+
+                context.UserRecommendationJobs.RemoveRange(oldUserRecommendationJobs);
+
                 context.UserRecommendations.RemoveRange(oldUserRecommendations);
 
                 await context.SaveChangesAsync(cancellationToken);
@@ -301,7 +344,26 @@ namespace RoadMan.Controllers.RecommentationApi
             return quiz;
         }
 
-        private static object MapRecommendationResponse(UserRecommendation userRecommendation, Quiz quiz)
+        private async Task<IEnumerable<UserRecommendationJob>> SaveRecommendationJobsAsync(UserRecommendation userRecommendation, CancellationToken cancellationToken)
+        {
+            var recommendationJobs = await context.JobResources.Where(c =>
+                    c.Job.TrackId == userRecommendation.TrackId && c.Level == userRecommendation.Level)
+                .ToListAsync(cancellationToken);
+
+            var userRecommendationJobs = recommendationJobs.Select(item => new UserRecommendationJob
+            {
+                JobId = item.JobResourceId,
+                UserRecommendationId = userRecommendation.Id
+            }).ToList();
+
+            await context.AddRangeAsync(userRecommendationJobs, cancellationToken);
+
+            await context.SaveChangesAsync(cancellationToken);
+
+            return userRecommendationJobs;
+        }
+
+        private static dynamic MapRecommendationResponse(UserRecommendation userRecommendation, Quiz quiz, IEnumerable<UserRecommendationJob> userRecommendationJobs)
         {
             return new
             {
@@ -320,11 +382,12 @@ namespace RoadMan.Controllers.RecommentationApi
                     item.TrackResource.EstimatedDuration,
                     quiz = MapQuizeResponse(userRecommendation.Quizzes.FirstOrDefault() ?? new Quiz())
                 }),
-                quiz = MapQuizeResponse(quiz)
+                quiz = MapQuizeResponse(quiz),
+                jobs = MapJobsResponse(userRecommendationJobs)
             };
         }
 
-        private static object MapQuizeResponse(Quiz quiz)
+        private static dynamic MapQuizeResponse(Quiz quiz)
         {
             return new
             {
@@ -342,6 +405,23 @@ namespace RoadMan.Controllers.RecommentationApi
             };
         }
 
+        private static dynamic MapJobsResponse(IEnumerable<UserRecommendationJob> userRecommendationJobs)
+        {
+            return userRecommendationJobs.Select(item => new
+            {
+                item.JobResource.Job.Title,
+                item.JobResource.Job.Description,
+                item.JobResource.Job.Requirements,
+                item.JobResource.Salary,
+                item.JobResource.Url,
+                item.JobResource.Level,
+                item.JobResource.Location,
+                item.JobResource.WorkModel,
+                item.JobResource.JobType,
+                item.JobResource.JobDetails,
+                item.JobResource.JobResponsibilities
+            });
+        }
         private static dynamic PrepareRecommendationAIRequest(IEnumerable<UserAnswersDto> userAnswers, IEnumerable<TrackResource> trackResources, int numberOfQuestions)
         {
             var userAnswersText = string.Join("\n", userAnswers.Select(c => $"{c.Questionnaire} {c.Answer}"));
@@ -379,7 +459,7 @@ namespace RoadMan.Controllers.RecommentationApi
                             - Track Resource: {trackResourcesText}
 
                             Suggest the most suitable learning track based Resource and retrieve Ids in JSON format just only json response
-                            and Generate quiz {numberOfQuestions} questions related to the resource. Each question should have 3 answer options
+                            and Generate quiz {numberOfQuestions} questions related to the resource. Each question should have 4 answer options
                             and one of them is correct answer random:
                             {jsonSchema}
                             """
@@ -413,7 +493,7 @@ namespace RoadMan.Controllers.RecommentationApi
                                 Based on the following key name:
                                 - Key Name: {keyName}
 
-                                Generate quiz {numberOfQuestions} questions related to the track. Each question should have 3 answer options
+                                Generate quiz {numberOfQuestions} questions related to the track. Each question should have 4 answer options
                                 and one of them is correct answer random in JSON format just only json response:
                                 {jsonSchema}
                                 """

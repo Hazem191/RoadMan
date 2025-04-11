@@ -149,5 +149,6 @@ namespace RoadMan.Models
         public DbSet<Quiz> Quizzes { get; set; }
         public DbSet<QuizQuestion> QuizQuestions { get; set; }
         public DbSet<QuizQuestionAnswer> QuizQuestionAnswers { get; set; }
+        public DbSet<UserRecommendationJob> UserRecommendationJobs { get; set; }
     }
 }

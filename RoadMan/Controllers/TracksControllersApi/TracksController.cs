@@ -54,7 +54,8 @@ namespace RoadMan.Controllers.TracksControllersApi
                 TrackId = track.TrackId,
                 Name = track.Name,
                 Description = track.Description,
-                TrackResources = track.TrackResources.Select(tr => new TrackResourceDTO
+                TrackResources = track.TrackResources
+                .Select(tr => new TrackResourceDTO
                 {
                     TrackResourceId = tr.TrackResourceId,
                     Level = tr.Level,
