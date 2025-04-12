@@ -146,7 +146,8 @@ namespace RoadMan.Controllers.RecommentationApi
         }
 
         #region Private Methods
-
+        #region ExtractQuestionTypes
+        
         private QuestionTypeResult ExtractQuestionTypes(IEnumerable<UserAnswersDto> userAnswers)
         {
             #region Purpose
@@ -216,7 +217,7 @@ namespace RoadMan.Controllers.RecommentationApi
 
             return new QuestionTypeResult(purpose, language, contentType, level, fieldAnswer);
         }
-
+        #endregion ExtractQuestionTypes
         private async Task<User> GetUserAsync()
         {
             var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -420,11 +421,12 @@ namespace RoadMan.Controllers.RecommentationApi
                 learningPath = userRecommendation.UserRecommendationResources
                 .Select((item, index) => new
                 {
-                    resourceNumber = index + 1,
+                    CourseNumber = index + 1,
                     item.Id,
                     item.ProgressStatus,
                     item.TrackResource.TrackResourceId,
                     item.TrackResource.Url,
+                    item.TrackResource.Tilte,
                     item.TrackResource.Level,
                     item.TrackResource.Language,
                     item.TrackResource.TypeOfContent,
@@ -434,7 +436,8 @@ namespace RoadMan.Controllers.RecommentationApi
                         lessonNumber = index + 1,
                         lesson.Id,
                         lesson.Title,
-                        lesson.Url
+                        lesson.Url,
+                        lesson.EstimatedDuration
                     }),
                     quiz = MapQuizeResponse(userRecommendation.Quizzes.FirstOrDefault() ?? new Quiz())
                 }),

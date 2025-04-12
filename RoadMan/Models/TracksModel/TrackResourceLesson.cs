@@ -13,6 +13,8 @@ namespace RoadMan.Models.TracksModel
 
         [Required]
         public string Url { get; set; } = string.Empty;
+        public int EstimatedDuration { get; set; }
+
 
         [ForeignKey("TrackResource")]
         public int TrackResourceId { get; set; }

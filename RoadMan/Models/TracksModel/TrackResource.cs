@@ -11,6 +11,7 @@ namespace RoadMan.Models.TracksModel
 
         [Required, MaxLength(50)]
         public string Level { get; set; } = string.Empty;
+        public string Tilte { get; set; } = string.Empty;
 
         [Required, MaxLength(50)]
         public string Language { get; set; } = string.Empty;
