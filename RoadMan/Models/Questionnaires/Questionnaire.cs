@@ -15,12 +15,15 @@ namespace RoadMan.Models.Questionnaires
         public virtual ICollection<QuestionnaireAnswer> QuestionnaireAnswers { get; set; } = [];
     }
 
+    public record QuestionTypeResult(Purpose Purpose, Language? Language, ContentType? ContentType, Level Level, string Field);
+
     public enum QuestionType
     {
         Purpose = 1,
         Field = 2,
         Language = 3,
-        ContentType = 4
+        ContentType = 4,
+        Level = 5
     }
 
     public enum Purpose
@@ -40,5 +43,12 @@ namespace RoadMan.Models.Questionnaires
         Visual = 1,
         Interactive = 2,
         Textual = 3
+    }
+
+    public enum Level
+    {
+        Beginner = 1,
+        Intermediate = 2,
+        Advanced = 3
     }
 }

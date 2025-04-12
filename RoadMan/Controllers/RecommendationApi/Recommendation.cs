@@ -32,14 +32,13 @@ namespace RoadMan.Controllers.RecommentationApi
 
                 var userAnswers = await GetUserAnswersAsync(user.UserID, cancellationToken);
 
-                //TODO: Decide if get tracks or jobs - Purpose
                 var questionTypes = ExtractQuestionTypes(userAnswers);
 
-                var track = await GetTrackAsync(questionTypes.field, cancellationToken);
+                var track = await GetTrackAsync(questionTypes.Field, cancellationToken);
 
-                if (questionTypes.purpose == Purpose.Skill)
+                if (questionTypes.Purpose == Purpose.Skill)
                 {
-                    var trackResources = await GetTrackResourcesAsync(track, questionTypes.language, questionTypes.contentType, cancellationToken);
+                    var trackResources = await GetTrackResourcesAsync(track, questionTypes.Language!.Value, questionTypes.ContentType!.Value, cancellationToken);
 
                     var requestRecommendationBody = PrepareRecommendationAIRequest(userAnswers, trackResources, 5);
 
@@ -53,7 +52,7 @@ namespace RoadMan.Controllers.RecommentationApi
 
                     var recommendationQuiz = await SaveRecommendationQuizAsync(userRecommendation.Id, null, track.Name, quizQuestionsAI, cancellationToken);
 
-                    var userRecommendationJobs = await SaveRecommendationJobsAsync(userRecommendation, cancellationToken);
+                    var userRecommendationJobs = await SaveRecommendationJobsAsync(userRecommendation, 5, cancellationToken);
 
                     var result = MapRecommendationResponse(userRecommendation, recommendationQuiz, userRecommendationJobs);
 
@@ -61,10 +60,16 @@ namespace RoadMan.Controllers.RecommentationApi
                 }
                 else
                 {
+                    var recommendation = new RecommendationDto { UserLevel = questionTypes.Level.ToString(), Resources = [] };
 
+                    var userRecommendation = await SaveUserRecommendationAsync(track, recommendation, user.UserID, cancellationToken);
+
+                    var userRecommendationJobs = await SaveRecommendationJobsAsync(userRecommendation, 10, cancellationToken);
+
+                    var result = MapJobsResponse(userRecommendationJobs);
+
+                    return Ok(result);
                 }
-
-                return Ok();
             }
             catch (Exception ex)
             {
@@ -142,34 +147,74 @@ namespace RoadMan.Controllers.RecommentationApi
 
         #region Private Methods
 
-        private (Purpose purpose, Language language, ContentType contentType, string field) ExtractQuestionTypes(IEnumerable<UserAnswersDto> userAnswers)
+        private QuestionTypeResult ExtractQuestionTypes(IEnumerable<UserAnswersDto> userAnswers)
         {
+            #region Purpose
+
             var purposeAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.Purpose)?.Answer;
 
             if (purposeAnswer == null)
                 throw new Exception("purpose not found");
 
+            var purpose = purposeAnswer.Contains(Purpose.Skill.ToString(), StringComparison.CurrentCultureIgnoreCase)
+                ? Purpose.Skill
+                : Purpose.Job;
+
+            #endregion Purpose
+
+            #region Language
+
             var languageAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.Language)?.Answer;
 
-            if (languageAnswer == null)
-                throw new Exception("language not found");
+            Language? language = null;
+
+            if (purpose == Purpose.Skill)
+            {
+                if (languageAnswer == null)
+                    throw new Exception("language not found");
+
+                language = (Language)Enum.Parse(typeof(Language), languageAnswer ?? string.Empty);
+            }
+
+            #endregion Language
+
+            #region ContentType
 
             var contentTypeAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.ContentType)?.Answer;
 
-            if (contentTypeAnswer == null)
-                throw new Exception("contentType not found");
+            ContentType? contentType = null;
+
+            if (purpose == Purpose.Skill)
+            {
+                if (contentTypeAnswer == null)
+                    throw new Exception("contentType not found");
+
+                contentType = (ContentType)Enum.Parse(typeof(ContentType), contentTypeAnswer ?? string.Empty);
+            }
+
+            #endregion ContentType
+
+            #region Level
+
+            var levelAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.Level)?.Answer;
+
+            if (levelAnswer == null)
+                throw new Exception("level not found");
+
+            var level = (Level)Enum.Parse(typeof(Level), levelAnswer);
+
+            #endregion Level
+
+            #region Field
 
             var fieldAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.Field)?.Answer;
 
             if (fieldAnswer == null)
                 throw new Exception("field not found");
 
-            return (
-                    purposeAnswer.Contains(Purpose.Skill.ToString(), StringComparison.CurrentCultureIgnoreCase) ? Purpose.Skill : Purpose.Job,
-                    (Language)Enum.Parse(typeof(Language), languageAnswer),
-                    (ContentType)Enum.Parse(typeof(ContentType), contentTypeAnswer),
-                    fieldAnswer
-                );
+            #endregion Field
+
+            return new QuestionTypeResult(purpose, language, contentType, level, fieldAnswer);
         }
 
         private async Task<User> GetUserAsync()
@@ -344,10 +389,11 @@ namespace RoadMan.Controllers.RecommentationApi
             return quiz;
         }
 
-        private async Task<IEnumerable<UserRecommendationJob>> SaveRecommendationJobsAsync(UserRecommendation userRecommendation, CancellationToken cancellationToken)
+        private async Task<IEnumerable<UserRecommendationJob>> SaveRecommendationJobsAsync(UserRecommendation userRecommendation, int count, CancellationToken cancellationToken)
         {
             var recommendationJobs = await context.JobResources.Where(c =>
                     c.Job.TrackId == userRecommendation.TrackId && c.Level == userRecommendation.Level)
+                .Take(count)
                 .ToListAsync(cancellationToken);
 
             var userRecommendationJobs = recommendationJobs.Select(item => new UserRecommendationJob
@@ -367,19 +413,29 @@ namespace RoadMan.Controllers.RecommentationApi
         {
             return new
             {
+                userRecommendation.Id,
                 userRecommendation.Level,
-                trackId = userRecommendation.Track.TrackId,
+                userRecommendation.Track.TrackId,
                 trackName = userRecommendation.Track.Name,
                 learningPath = userRecommendation.UserRecommendationResources
                 .Select((item, index) => new
                 {
-                    lessonNumber = index + 1,
+                    resourceNumber = index + 1,
+                    item.Id,
                     item.ProgressStatus,
+                    item.TrackResource.TrackResourceId,
                     item.TrackResource.Url,
                     item.TrackResource.Level,
                     item.TrackResource.Language,
                     item.TrackResource.TypeOfContent,
                     item.TrackResource.EstimatedDuration,
+                    lessons = item.TrackResource.Lessons.Select((lesson, index) => new
+                    {
+                        lessonNumber = index + 1,
+                        lesson.Id,
+                        lesson.Title,
+                        lesson.Url
+                    }),
                     quiz = MapQuizeResponse(userRecommendation.Quizzes.FirstOrDefault() ?? new Quiz())
                 }),
                 quiz = MapQuizeResponse(quiz),
@@ -391,13 +447,16 @@ namespace RoadMan.Controllers.RecommentationApi
         {
             return new
             {
+                quiz.Id,
                 quiz.Title,
                 quiz.CreatedAt,
                 questions = quiz.Questions.Select(question => new
                 {
+                    question.Id,
                     question.Text,
                     answers = question.Answers.Select(answer => new
                     {
+                        answer.Id,
                         answer.Text,
                         answer.IsCorrect
                     })
@@ -409,6 +468,8 @@ namespace RoadMan.Controllers.RecommentationApi
         {
             return userRecommendationJobs.Select(item => new
             {
+                item.Id,
+                item.JobId,
                 item.JobResource.Job.Title,
                 item.JobResource.Job.Description,
                 item.JobResource.Job.Requirements,
@@ -421,9 +482,9 @@ namespace RoadMan.Controllers.RecommentationApi
                 item.JobResource.JobDetails,
                 item.JobResource.JobResponsibilities,
                 item.JobResource.Company
-
             });
         }
+
         private static dynamic PrepareRecommendationAIRequest(IEnumerable<UserAnswersDto> userAnswers, IEnumerable<TrackResource> trackResources, int numberOfQuestions)
         {
             var userAnswersText = string.Join("\n", userAnswers.Select(c => $"{c.Questionnaire} {c.Answer}"));

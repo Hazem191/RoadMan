@@ -471,6 +471,32 @@ namespace RoadMan.Migrations
                     b.ToTable("TrackResources");
                 });
 
+            modelBuilder.Entity("RoadMan.Models.TracksModel.TrackResourceLesson", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TrackResourceId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrackResourceId");
+
+                    b.ToTable("TrackResourceLessons");
+                });
+
             modelBuilder.Entity("User", b =>
                 {
                     b.Property<int>("UserID")
@@ -699,6 +725,17 @@ namespace RoadMan.Migrations
                     b.Navigation("Track");
                 });
 
+            modelBuilder.Entity("RoadMan.Models.TracksModel.TrackResourceLesson", b =>
+                {
+                    b.HasOne("RoadMan.Models.TracksModel.TrackResource", "TrackResource")
+                        .WithMany("Lessons")
+                        .HasForeignKey("TrackResourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TrackResource");
+                });
+
             modelBuilder.Entity("RoadMan.Models.JobsModel.Job", b =>
                 {
                     b.Navigation("JobResources");
@@ -738,6 +775,11 @@ namespace RoadMan.Migrations
                     b.Navigation("Jobs");
 
                     b.Navigation("TrackResources");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.TracksModel.TrackResource", b =>
+                {
+                    b.Navigation("Lessons");
                 });
 
             modelBuilder.Entity("User", b =>
