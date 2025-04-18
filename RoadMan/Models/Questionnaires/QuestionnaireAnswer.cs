@@ -11,7 +11,7 @@ namespace RoadMan.Models.Questionnaires
         public string Text { get; set; } = string.Empty;
 
         public int QuestionnaireId { get; set; }
-
+        public int? NextPageNumber { get; set; }
         public virtual Questionnaire Questionnaire { get; set; } = null!;
     }
 }

@@ -1,7 +1,6 @@
 ﻿using RoadMan.Models.NotificationModel;
 using RoadMan.Models.Questionnaires;
 using RoadMan.Models.RecommendationModel;
-using RoadMan.Models.TracksModel;
 using System.ComponentModel.DataAnnotations;
 
 public class User
@@ -35,10 +34,9 @@ public class User
     public DateTime DateOfBirth { get; set; }
 
     // Navigation Properties
+    public virtual ICollection<UserNotification> UserNotifications { get; set; } = [];
 
-    public virtual ICollection<MotivationMessage> MotivationMessages { get; set; } = [];
     public virtual ICollection<UserQuestionnaireAnswer> UserAnswers { get; set; } = [];
 
     public virtual ICollection<UserRecommendation> UserRecommendations { get; set; } = [];
 }
-

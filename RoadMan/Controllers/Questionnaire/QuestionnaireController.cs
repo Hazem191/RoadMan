@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using RoadMan.Dtos;
 using RoadMan.Dtos.Questionnaires;
@@ -18,18 +19,24 @@ public class QuestionnaireController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<QuestionnaireWithAnswersDTO>>> GetQuestionnaires()
+    public async Task<ActionResult<IEnumerable<QuestionnaireWithAnswersDTO>>> GetQuestionnaires(int? pageNumber)
     {
         var questionnaires = await _context.Questionnaires
             .Include(q => q.QuestionnaireAnswers) // تضمين الإجابات مع السؤال
+            .Where(q => !pageNumber.HasValue || q.PageNumber == pageNumber.Value)
+            .OrderBy(q => q.SortOrder)
             .Select(q => new QuestionnaireWithAnswersDTO
             {
                 Id = q.Id,
                 Text = q.Text,
+                PageNumber = q.PageNumber,
+                SortOrder = q.SortOrder,
+                QuestionForm = q.QuestionForm,
                 Answers = q.QuestionnaireAnswers.Select(a => new QuestionnaireAnswerGetDTO
                 {
                     Id = a.Id,
-                    Text = a.Text
+                    Text = a.Text,
+                    NextPageNumber = a.NextPageNumber
                 }).ToList()
             })
             .ToListAsync();

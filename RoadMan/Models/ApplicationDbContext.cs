@@ -26,9 +26,6 @@ namespace RoadMan.Models
                 entity.Property(u => u.Name).IsRequired().HasMaxLength(100);
                 entity.Property(u => u.Email).IsRequired().HasMaxLength(255);
                 entity.HasIndex(u => u.Email).IsUnique();
-                entity.HasMany(u => u.MotivationMessages)
-                      .WithOne(m => m.User)
-                      .HasForeignKey(m => m.UserId);
             });
 
             modelBuilder.Entity<Job>(entity =>
@@ -109,11 +106,36 @@ namespace RoadMan.Models
                 entity.HasIndex(uqa => uqa.QuestionnaireId);
                 entity.HasIndex(uqa => uqa.UserId);
             });
-
-            modelBuilder.Entity<MotivationMessage>(entity =>
+            ;
+            modelBuilder.Entity<NotificationMessage>(entity =>
             {
-                entity.HasKey(m => m.Id);
-                entity.HasIndex(m => m.UserId);
+                entity.HasKey(n => n.Id);
+
+                entity.Property(n => n.Message).IsRequired();
+
+                entity.HasOne(n => n.Track)
+                      .WithMany()
+                      .HasForeignKey(n => n.TrackId)
+                      .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<UserNotification>(entity =>
+            {
+                entity.HasKey(un => un.Id);
+
+                entity.Property(un => un.Text).IsRequired();
+
+                entity.Property(un => un.CreationDate).HasDefaultValueSql("GETDATE()");
+
+                entity.HasOne(un => un.NotificationMessage)
+                      .WithMany()
+                      .HasForeignKey(un => un.NotificationMessageId)
+                      .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(un => un.User)
+                      .WithMany(u => u.UserNotifications)
+                      .HasForeignKey(un => un.UserId)
+                      .OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<Quiz>(entity =>
@@ -128,7 +150,6 @@ namespace RoadMan.Models
                  .HasForeignKey(c => c.UserRecommendationResourceId)
                  .OnDelete(DeleteBehavior.NoAction);
             });
-             
         }
 
         // ✅ DbSets
@@ -144,7 +165,8 @@ namespace RoadMan.Models
         public DbSet<UserQuestionnaireAnswer> UserQuestionnaireAnswers { get; set; }
         public DbSet<UserRecommendation> UserRecommendations { get; set; }
         public DbSet<UserRecommendationResource> UserRecommendationResources { get; set; }
-        public DbSet<MotivationMessage> MotivationMessages { get; set; }
+        public DbSet<NotificationMessage> NotificationMessages { get; set; }
+        public DbSet<UserNotification> UserNotifications { get; set; }
 
         public DbSet<Quiz> Quizzes { get; set; }
         public DbSet<QuizQuestion> QuizQuestions { get; set; }

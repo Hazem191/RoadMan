@@ -12,10 +12,22 @@ namespace RoadMan.Models.Questionnaires
 
         public QuestionType QuestionType { get; set; }
 
+        public int SortOrder { get; set; }
+        public int PageNumber { get; set; }
+        public QuestionForm QuestionForm { get; set; }
+
         public virtual ICollection<QuestionnaireAnswer> QuestionnaireAnswers { get; set; } = [];
     }
 
     public record QuestionTypeResult(Purpose Purpose, Language? Language, ContentType? ContentType, Level Level, string Field);
+
+
+    public enum QuestionForm
+    {
+        Flow = 1,
+        CheckBox = 2,
+        RadioButton = 3
+    }
 
     public enum QuestionType
     {

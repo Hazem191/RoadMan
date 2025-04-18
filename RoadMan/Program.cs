@@ -9,6 +9,7 @@ using System.Text;
 using Hangfire;
 using RoadMan.Hubs;
 using Microsoft.AspNetCore.SignalR;
+using RoadMan.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
@@ -139,11 +140,14 @@ builder.Services.AddCors(options =>
 builder.Services.AddSignalR();
 builder.Services.AddHangfire(config => config.UseSqlServerStorage(ConnectionString));
 builder.Services.AddHangfireServer();
-builder.Services.AddScoped<NotificationService>();
+//builder.Services.AddScoped<NotificationService>();
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
 });
+
+builder.Services.AddHostedService<NotificationSchedulerService>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -173,14 +177,9 @@ app.MapHub<NotificationHub>("/notificationHub");
 app.UseHangfireDashboard();
 
 // Schedule recurring job to send lesson reminders and motivation
-//RecurringJob.AddOrUpdate(
-//    "send-daily-lesson-reminder",
-//    () => app.Services.GetRequiredService<NotificationService>().SendDailyLessonReminder(),
-//    Cron.Daily);
-
-//RecurringJob.AddOrUpdate(
-//    "send-daily-motivation",
-//    () => app.Services.GetRequiredService<NotificationService>().SendMotivation(),
-//    Cron.Daily);
+RecurringJob.AddOrUpdate(
+    "send-daily-lesson-reminder",
+    () => app.Services.GetRequiredService<NotificationService>().SendDailyLessonReminder(),
+    "0 10 * * *");
 
 app.Run();

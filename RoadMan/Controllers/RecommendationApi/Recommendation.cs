@@ -421,7 +421,7 @@ namespace RoadMan.Controllers.RecommentationApi
                 learningPath = userRecommendation.UserRecommendationResources
                 .Select((item, index) => new
                 {
-                    CourseNumber = index + 1,
+                    LevelNumber = index + 1,
                     item.Id,
                     item.ProgressStatus,
                     item.TrackResource.TrackResourceId,
