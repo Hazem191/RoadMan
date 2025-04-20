@@ -39,17 +39,26 @@ public class NotificationService(IServiceProvider serviceProvider)
 
             if (notificationMessage == null) continue;
 
-            db.UserNotifications.Add(new UserNotification
+            var userNotififcation = new UserNotification
             {
                 UserId = userRecommendation.UserId,
                 NotificationMessageId = notificationMessage.Id,
                 Text = notificationMessage.Message,
                 CreationDate = DateTime.Now
-            });
+            };
 
-            await hubContext.Clients.User(userRecommendation.UserId.ToString()).SendAsync("OnNotified", notificationMessage.Message);
+            db.UserNotifications.Add(userNotififcation);
+
+            await db.SaveChangesAsync();
+
+            await hubContext.Clients.User(userRecommendation.UserId.ToString()).SendAsync("OnNotified", new
+            {
+                userNotififcation.Id,
+                userNotififcation.Text,
+                userNotififcation.CreationDate,
+                userNotififcation.Read
+            });
         }
 
-        await db.SaveChangesAsync();
     }
 }

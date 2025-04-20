@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SignalR Chat</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+</head>
+<body>
+    <h2>Chat</h2>
+    <input type="text" id="messageInput" placeholder="Enter your message" />
+    <button onclick="sendMessage()">Send</button>
+
+    <ul id="messagesList"></ul>
+
+    <script>
+
+        let token = "eyJhbGciOiJodHRwOi8vd3d3LnczLm9yZy8yMDAxLzA0L3htbGRzaWctbW9yZSNobWFjLXNoYTUxMiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjQiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiSGF6ZW0gQWxkcmlueSIsImh0dHA6Ly9zY2hlbWFzLnhtbHNvYXAub3JnL3dzLzIwMDUvMDUvaWRlbnRpdHkvY2xhaW1zL2VtYWlsYWRkcmVzcyI6ImhhemVtLmFsZHJpbnlAZ21haWwuY29tIiwiZXhwIjoxNzQ1MTg5MjQyLCJpc3MiOiJodHRwczovL3d3dy5yb2FkbWFwLmNvbSIsImF1ZCI6Imh0dHBzOi8vd3d3LnJvYWRtYXAuY29tIn0.vjcrvN1X0haR3b_lKHSyRuFlLbjbx5HTQsL8toAFJBKvZ2olFqxh3HiLFuptlMQqTb9vWiw2jEjMd-A87fC-cQ";
+
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl("https://localhost:7127/notificationHub", {
+                accessTokenFactory: () => token
+            })
+            .withAutomaticReconnect()
+            .build();
+
+        connection.on("OnNotified", (message) => {
+            const li = document.createElement("li");
+            li.textContent = `${JSON.stringify(message)}`;
+            document.getElementById("messagesList").appendChild(li);
+        });
+
+        connection.start().catch(err => console.error(err));
+
+        function sendMessage() {
+            const message = document.getElementById("messageInput").value;
+            connection.invoke("SendNotification", message).catch(err => console.error(err));
+        }
+    </script>
+</body>
+</html>
