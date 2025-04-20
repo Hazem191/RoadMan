@@ -31,7 +31,7 @@ public class QuestionnaireController : ControllerBase
                 Text = q.Text,
                 PageNumber = q.PageNumber,
                 SortOrder = q.SortOrder,
-                QuestionForm = q.QuestionForm,
+                QuestionForm = q.QuestionForm.ToString(),
                 Answers = q.QuestionnaireAnswers.Select(a => new QuestionnaireAnswerGetDTO
                 {
                     Id = a.Id,

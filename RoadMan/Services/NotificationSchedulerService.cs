@@ -1,7 +1,6 @@
-﻿using RoadMan.Models.NotificationModel;
+﻿using Microsoft.EntityFrameworkCore;
 using RoadMan.Models;
-using RoadMan.Models.RecommendationModel.Quizzes;
-using Microsoft.EntityFrameworkCore;
+using RoadMan.Models.NotificationModel;
 
 namespace RoadMan.Services
 {
@@ -15,6 +14,7 @@ namespace RoadMan.Services
             _serviceProvider = serviceProvider;
             _logger = logger;
         }
+
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             while (!stoppingToken.IsCancellationRequested)
@@ -36,6 +36,7 @@ namespace RoadMan.Services
                 await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken); // يتحقق كل دقيقة
             }
         }
+
         private async Task SendRemindersAsync()
         {
             using var scope = _serviceProvider.CreateScope();
@@ -64,6 +65,7 @@ namespace RoadMan.Services
 
             await db.SaveChangesAsync();
         }
+
         private async Task SendMotivationsAsync()
         {
             using var scope = _serviceProvider.CreateScope();
@@ -92,6 +94,5 @@ namespace RoadMan.Services
 
             await db.SaveChangesAsync();
         }
-
     }
 }

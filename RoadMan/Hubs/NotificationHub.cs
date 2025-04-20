@@ -1,5 +1,4 @@
-﻿using Hangfire;
-using Microsoft.AspNetCore.SignalR;
+﻿using Microsoft.AspNetCore.SignalR;
 
 namespace RoadMan.Hubs
 {
@@ -7,7 +6,7 @@ namespace RoadMan.Hubs
     {
         public async Task SendNotification(string message)
         {
-            await Clients.All.SendAsync("ReceiveMessage", message);
+            await Clients.All.SendAsync("OnNotified", message);
         }
     }
 }

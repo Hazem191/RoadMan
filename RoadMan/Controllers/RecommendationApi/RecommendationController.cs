@@ -18,7 +18,7 @@ namespace RoadMan.Controllers.RecommentationApi
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class Recommendation(ApplicationDbContext context, IConfiguration configuration) : ControllerBase
+    public class RecommendationController(ApplicationDbContext context, IConfiguration configuration) : ControllerBase
     {
         [Authorize]
         [HttpPost]
@@ -40,15 +40,15 @@ namespace RoadMan.Controllers.RecommentationApi
                 {
                     var trackResources = await GetTrackResourcesAsync(track, questionTypes.Language!.Value, questionTypes.ContentType!.Value, cancellationToken);
 
-                    var requestRecommendationBody = PrepareRecommendationAIRequest(userAnswers, trackResources, 5);
+                    var requestRecommendationBody = PrepareRecommendationAIRequest(userAnswers, trackResources, 10);
 
                     var recommendationsAI = await CallGeminiAPIAsync<RecommendationDto>(requestRecommendationBody);
 
-                    var requestQuizBody = PrepareQuizAIRequest(track.Name, 10);
+                    var requestQuizBody = PrepareQuizAIRequest(track.Name, 50);
 
                     var quizQuestionsAI = await CallGeminiAPIAsync<IEnumerable<QuizQuestionDto>>(requestQuizBody);
 
-                    var userRecommendation = await SaveUserRecommendationAsync(track, recommendationsAI, user.UserID, cancellationToken);
+                    var userRecommendation = await SaveUserRecommendationAsync(track, recommendationsAI, user.UserID, true, cancellationToken);
 
                     var recommendationQuiz = await SaveRecommendationQuizAsync(userRecommendation.Id, null, track.Name, quizQuestionsAI, cancellationToken);
 
@@ -62,7 +62,7 @@ namespace RoadMan.Controllers.RecommentationApi
                 {
                     var recommendation = new RecommendationDto { UserLevel = questionTypes.Level.ToString(), Resources = [] };
 
-                    var userRecommendation = await SaveUserRecommendationAsync(track, recommendation, user.UserID, cancellationToken);
+                    var userRecommendation = await SaveUserRecommendationAsync(track, recommendation, user.UserID, false, cancellationToken);
 
                     var userRecommendationJobs = await SaveRecommendationJobsAsync(userRecommendation, 10, cancellationToken);
 
@@ -87,7 +87,9 @@ namespace RoadMan.Controllers.RecommentationApi
 
                 var userRecommendation = await GetUserRecommendationAsync(user.UserID, cancellationToken);
 
-                var recommendationQuiz = await GetRecommendationQuizAsync(userRecommendation.Id, cancellationToken);
+                var recommendationQuiz = userRecommendation.IsSkill
+                    ? await GetRecommendationQuizAsync(userRecommendation.Id, cancellationToken)
+                    : null;
 
                 var userRecommendationJobs = await GetRecommendationJobsAsync(userRecommendation.Id, cancellationToken);
 
@@ -145,9 +147,37 @@ namespace RoadMan.Controllers.RecommentationApi
             }
         }
 
+        [Authorize]
+        [HttpPut("Update-Progress/{id:int}")]
+        public async Task<IActionResult> UpdateProgress([FromRoute] int id, [FromQuery] int progress, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var user = await GetUserAsync();
+
+                var userRecommendationResource = await context.UserRecommendationResources.SingleOrDefaultAsync(c => c.Id == id);
+
+                ArgumentNullException.ThrowIfNull(userRecommendationResource);
+
+                if (userRecommendationResource.UserRecommendation.UserId != user.UserID)
+                    throw new Exception("Unathorized User");
+
+                userRecommendationResource.ProgressStatus = progress;
+
+                await context.SaveChangesAsync(cancellationToken);
+
+                return Ok();
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
         #region Private Methods
+
         #region ExtractQuestionTypes
-        
+
         private QuestionTypeResult ExtractQuestionTypes(IEnumerable<UserAnswersDto> userAnswers)
         {
             #region Purpose
@@ -217,7 +247,9 @@ namespace RoadMan.Controllers.RecommentationApi
 
             return new QuestionTypeResult(purpose, language, contentType, level, fieldAnswer);
         }
+
         #endregion ExtractQuestionTypes
+
         private async Task<User> GetUserAsync()
         {
             var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -320,7 +352,7 @@ namespace RoadMan.Controllers.RecommentationApi
             return userRecommendationJobs;
         }
 
-        private async Task<UserRecommendation> SaveUserRecommendationAsync(Track track, RecommendationDto recommendationsAI, int userId, CancellationToken cancellationToken)
+        private async Task<UserRecommendation> SaveUserRecommendationAsync(Track track, RecommendationDto recommendationsAI, int userId, bool isSkill, CancellationToken cancellationToken)
         {
             var oldUserRecommendations = await context.UserRecommendations
                 .Include(c => c.Quizzes)
@@ -345,6 +377,7 @@ namespace RoadMan.Controllers.RecommentationApi
                 Level = recommendationsAI!.UserLevel,
                 TrackId = track!.TrackId,
                 UserId = userId,
+                IsSkill = isSkill,
                 UserRecommendationResources = recommendationsAI.Resources
                 .Select(resource => new UserRecommendationResource { ResourceId = resource.Id }).ToList()
             };
@@ -394,6 +427,7 @@ namespace RoadMan.Controllers.RecommentationApi
         {
             var recommendationJobs = await context.JobResources.Where(c =>
                     c.Job.TrackId == userRecommendation.TrackId && c.Level == userRecommendation.Level)
+                .OrderBy(c => Guid.NewGuid().ToString())
                 .Take(count)
                 .ToListAsync(cancellationToken);
 
@@ -410,7 +444,7 @@ namespace RoadMan.Controllers.RecommentationApi
             return userRecommendationJobs;
         }
 
-        private static dynamic MapRecommendationResponse(UserRecommendation userRecommendation, Quiz quiz, IEnumerable<UserRecommendationJob> userRecommendationJobs)
+        private static dynamic MapRecommendationResponse(UserRecommendation userRecommendation, Quiz? quiz, IEnumerable<UserRecommendationJob> userRecommendationJobs)
         {
             return new
             {
@@ -441,7 +475,7 @@ namespace RoadMan.Controllers.RecommentationApi
                     }),
                     quiz = MapQuizeResponse(userRecommendation.Quizzes.FirstOrDefault() ?? new Quiz())
                 }),
-                quiz = MapQuizeResponse(quiz),
+                quiz = quiz is null ? null : MapQuizeResponse(quiz),
                 jobs = MapJobsResponse(userRecommendationJobs)
             };
         }
