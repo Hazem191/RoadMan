@@ -460,7 +460,7 @@ namespace RoadMan.Controllers.RecommentationApi
                     item.ProgressStatus,
                     item.TrackResource.TrackResourceId,
                     item.TrackResource.Url,
-                    item.TrackResource.Tilte,
+                    item.TrackResource.Title,
                     item.TrackResource.Level,
                     item.TrackResource.Language,
                     item.TrackResource.TypeOfContent,

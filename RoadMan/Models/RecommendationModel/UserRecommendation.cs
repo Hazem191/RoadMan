@@ -13,13 +13,11 @@ namespace RoadMan.Models.RecommendationModel
 
         public string Level { get; set; } = string.Empty;
 
+        public bool IsSkill { get; set; }
         public int TrackId { get; set; }
 
         public virtual User User { get; set; } = null!;
         public virtual Track Track { get; set; } = null!;
-
-        public bool IsSkill { get; set; }
-
         public virtual ICollection<UserRecommendationResource> UserRecommendationResources { get; set; } = [];
         public virtual ICollection<UserRecommendationJob> UserRecommendationJobs { get; set; } = [];
         public virtual ICollection<Quiz> Quizzes { get; set; } = [];
