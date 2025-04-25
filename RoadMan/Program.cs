@@ -1,4 +1,7 @@
 ﻿using Hangfire;
+using Hangfire.Dashboard;
+using Hangfire.Dashboard.BasicAuthorization;
+using Hangfire.SqlServer;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -16,15 +19,20 @@ var jwtSecretKey = builder.Configuration["Jwt:Key"];
 var ConnectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 
 #region builderServices
+
 #region AddControllers
+
 // Add services to the container.
 builder.Services.AddControllers();
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpClient();
 
 builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(ConnectionString).UseLazyLoadingProxies());
+
 #endregion AddControllers
+
 #region Swagger
+
 // Configure Swagger
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -67,8 +75,11 @@ builder.Services.AddSwaggerGen(options =>
         }
     });
 });
+
 #endregion Swagger
+
 #region Authentication
+
 // Configure Authentication
 builder.Services
     .AddAuthentication(options =>
@@ -108,8 +119,11 @@ builder.Services
             }
         };
     });
+
 #endregion Authentication
+
 #region Cors
+
 // Configure CORS
 builder.Services.AddCors(options =>
 {
@@ -120,8 +134,11 @@ builder.Services.AddCors(options =>
               .AllowAnyHeader();
     });
 });
+
 #endregion Cors
+
 #region NotificationServices
+
 builder.Services.AddSignalR();
 builder.Services.AddHangfire(config => config.UseSqlServerStorage(ConnectionString));
 builder.Services.AddHangfireServer();
@@ -129,12 +146,15 @@ builder.Services.AddHangfireServer();
 builder.Services.AddSingleton<NotificationService>();
 builder.Services.AddHostedService<NotificationSchedulerService>();
 builder.Services.AddSingleton<IUserIdProvider, CustomUserIdProvider>();
+
 #endregion NotificationServices
+
 #endregion builderServices
 
 var app = builder.Build();
 
 #region appUses
+
 // Configure the HTTP request pipeline.
 app.UseSwagger();
 app.UseSwaggerUI(c =>
@@ -153,18 +173,39 @@ app.MapControllers();
 #endregion appUses
 
 #region NotificationsApp
+
 // Map the SignalR hub
 app.MapHub<NotificationHub>("/notificationHub");
 
 // Use Hangfire Dashboard for monitoring jobs (optional)
-app.UseHangfireDashboard();
+//app.UseHangfireDashboard();
+app.UseHangfireDashboard("/hangfire", new DashboardOptions
+{
+    Authorization = [
+        new BasicAuthAuthorizationFilter(
+                new BasicAuthAuthorizationFilterOptions
+                {
+                    SslRedirect = false,
+                    RequireSsl = false,
+                    LoginCaseSensitive = true,
+                    Users =
+                    [
+                        new BasicAuthAuthorizationUser
+                        {
+                            Login = "admin",
+                            PasswordClear = "123" // ⚠️ Not secure for production!
+                        }
+                    ]
+                })
+        ]
+});
 
 var timezone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
 
 // Schedule recurring job to send lesson reminders and motivation
 RecurringJob.AddOrUpdate(
     "send-daily-lesson-reminder",
-    () =>  app.Services.GetRequiredService<NotificationService>().SendRemindersAsync(),
+    () => app.Services.GetRequiredService<NotificationService>().SendRemindersAsync(),
     builder.Configuration["Agents:Reminder"],
     new RecurringJobOptions { TimeZone = timezone });
 
@@ -173,6 +214,7 @@ RecurringJob.AddOrUpdate(
     () => app.Services.GetRequiredService<NotificationService>().SendMotivationsAsync(),
     builder.Configuration["Agents:Motivation"],
     new RecurringJobOptions { TimeZone = timezone });
+
 #endregion NotificationsApp
 
 app.Run();
