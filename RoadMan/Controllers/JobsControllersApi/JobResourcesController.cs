@@ -10,6 +10,8 @@ namespace RoadMan.Controllers.JobsControllersApi
 
     [Route("api/jobresources")]
     [ApiController]
+    [Authorize(Roles = "Admin")]
+
     public class JobResourcesController : Controller
     {
         private readonly ApplicationDbContext _context;

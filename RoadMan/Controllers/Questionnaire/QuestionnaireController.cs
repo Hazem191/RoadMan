@@ -71,6 +71,7 @@ public class QuestionnaireController : ControllerBase
 
 
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<QuestionnaireDTO>> CreateQuestionnaire(QuestionnaireDTO dto)
     {
         var questionnaire = new Questionnaire { Text = dto.Text };
@@ -81,6 +82,8 @@ public class QuestionnaireController : ControllerBase
     }
 
     [HttpPut("{id}")]
+    [Authorize(Roles = "Admin")]
+
     public async Task<IActionResult> UpdateQuestionnaire(int id, QuestionnaireDTO dto)
     {
         if (id != dto.Id)
@@ -101,6 +104,8 @@ public class QuestionnaireController : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Roles = "Admin")]
+
     public async Task<IActionResult> DeleteQuestionnaire(int id)
     {
         var questionnaire = await _context.Questionnaires.FindAsync(id);

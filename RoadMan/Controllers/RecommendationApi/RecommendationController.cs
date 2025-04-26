@@ -127,6 +127,7 @@ namespace RoadMan.Controllers.RecommentationApi
 
         [Authorize]
         [HttpGet("Jobs")]
+        //[ProducesResponseType(typeof(), 200)]
         public async Task<IActionResult> GetJobs(CancellationToken cancellationToken = default)
         {
             try

@@ -10,6 +10,7 @@ namespace RoadMan.Controllers.TracksControllersApi
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Roles = "Admin")]
     public class TracksController : ControllerBase
     {
         private readonly ApplicationDbContext _context;

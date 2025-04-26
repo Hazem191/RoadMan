@@ -31,6 +31,8 @@ public class QuestionnaireAnswerController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "Admin")]
+
     public async Task<ActionResult<QuestionnaireAnswerDTO>> CreateAnswer(QuestionnaireAnswerDTO dto)
     {
         var answer = new QuestionnaireAnswer
