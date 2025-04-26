@@ -172,6 +172,11 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
+app.MapGet("", () => Results.Content(
+    "<html><body><h1>Welcome to RoadMan API!</h1><p>V1.0</p></body></html>",
+    "text/html"
+));
+
 #endregion appUses
 
 #region NotificationsApp
