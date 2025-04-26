@@ -1,6 +1,7 @@
 ﻿using Hangfire;
 using Hangfire.Dashboard;
 using Hangfire.Dashboard.BasicAuthorization;
+using Hangfire.MemoryStorage;
 using Hangfire.SqlServer;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.SignalR;
@@ -140,7 +141,8 @@ builder.Services.AddCors(options =>
 #region NotificationServices
 
 builder.Services.AddSignalR();
-builder.Services.AddHangfire(config => config.UseSqlServerStorage(ConnectionString));
+//builder.Services.AddHangfire(config => config.UseSqlServerStorage(ConnectionString));
+builder.Services.AddHangfire(config => config.UseMemoryStorage());
 builder.Services.AddHangfireServer();
 
 builder.Services.AddSingleton<NotificationService>();
@@ -210,7 +212,7 @@ RecurringJob.AddOrUpdate(
     new RecurringJobOptions { TimeZone = timezone });
 
 RecurringJob.AddOrUpdate(
-    "send-daily-motivation",
+"send-daily-motivation",
     () => app.Services.GetRequiredService<NotificationService>().SendMotivationsAsync(),
     builder.Configuration["Agents:Motivation"],
     new RecurringJobOptions { TimeZone = timezone });
