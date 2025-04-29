@@ -451,22 +451,22 @@ namespace RoadMan.Controllers.RecommentationApi
             {
                 userRecommendation.Id,
                 userRecommendation.Level,
-                userRecommendation.Track.TrackId,
-                trackName = userRecommendation.Track.Name,
+                userRecommendation.Track?.TrackId,
+                trackName = userRecommendation.Track?.Name,
                 learningPath = userRecommendation.UserRecommendationResources
                 .Select((item, index) => new
                 {
                     LevelNumber = index + 1,
                     item.Id,
                     item.ProgressStatus,
-                    item.TrackResource.TrackResourceId,
-                    item.TrackResource.Url,
-                    item.TrackResource.Title,
-                    item.TrackResource.Level,
-                    item.TrackResource.Language,
-                    item.TrackResource.TypeOfContent,
-                    item.TrackResource.EstimatedDuration,
-                    lessons = item.TrackResource.Lessons.Select((lesson, index) => new
+                    item.TrackResource?.TrackResourceId,
+                    item.TrackResource?.Url,
+                    item.TrackResource?.Title,
+                    item.TrackResource?.Level,
+                    item.TrackResource?.Language,
+                    item.TrackResource?.TypeOfContent,
+                    item.TrackResource?.EstimatedDuration,
+                    lessons = item.TrackResource?.Lessons.Select((lesson, index) => new
                     {
                         lessonNumber = index + 1,
                         lesson.Id,
@@ -488,11 +488,11 @@ namespace RoadMan.Controllers.RecommentationApi
                 quiz.Id,
                 quiz.Title,
                 quiz.CreatedAt,
-                questions = quiz.Questions.Select(question => new
+                questions = quiz.Questions?.Select(question => new
                 {
                     question.Id,
                     question.Text,
-                    answers = question.Answers.Select(answer => new
+                    answers = question.Answers?.Select(answer => new
                     {
                         answer.Id,
                         answer.Text,
@@ -508,18 +508,18 @@ namespace RoadMan.Controllers.RecommentationApi
             {
                 item.Id,
                 item.JobId,
-                item.JobResource.Job.Title,
-                item.JobResource.Job.Description,
-                item.JobResource.Job.Requirements,
-                item.JobResource.Salary,
-                item.JobResource.Url,
-                item.JobResource.Level,
-                item.JobResource.Location,
-                item.JobResource.WorkModel,
-                item.JobResource.JobType,
-                item.JobResource.JobDetails,
-                item.JobResource.JobResponsibilities,
-                item.JobResource.Company
+                item.JobResource?.Job?.Title,
+                item.JobResource?.Job?.Description,
+                item.JobResource?.Job?.Requirements,
+                item.JobResource?.Salary,
+                item.JobResource?.Url,
+                item.JobResource?.Level,
+                item.JobResource?.Location,
+                item.JobResource?.WorkModel,
+                item.JobResource?.JobType,
+                item.JobResource?.JobDetails,
+                item.JobResource?.JobResponsibilities,
+                item.JobResource?.Company
             });
         }
 
