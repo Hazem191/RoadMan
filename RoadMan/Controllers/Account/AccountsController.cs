@@ -209,13 +209,13 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
     public async Task<IActionResult> ResetPassword(ResetPasswordDto model)
     {
         var user = await context.Users
-            .SingleOrDefaultAsync(u =>
-                u.Email == model.Email
-                && u.PasswordResetOTP == model.OTP
-                && u.RefreshTokenExpiry > DateTime.UtcNow);
+            .SingleOrDefaultAsync(u => u.Email == model.Email);
 
         if (user == null)
-            return BadRequest("Invalid reset OTP");
+            return BadRequest("user not Found");
+        
+        if (user.PasswordResetOTP != model.OTP || user.PasswordResetOTPExpiry < DateTime.UtcNow)
+            return BadRequest("Invalid OTP");
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.NewPassword);
         user.PasswordResetOTP = null;

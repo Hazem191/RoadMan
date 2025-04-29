@@ -24,7 +24,8 @@ public class QuestionnaireController : ControllerBase
         var questionnaires = await _context.Questionnaires
             .Include(q => q.QuestionnaireAnswers) // تضمين الإجابات مع السؤال
             .Where(q => !pageNumber.HasValue || q.PageNumber == pageNumber.Value)
-            .OrderBy(q => q.SortOrder)
+            .OrderBy(q => q.PageNumber)
+            .ThenBy(q => q.SortOrder)
             .Select(q => new QuestionnaireWithAnswersDTO
             {
                 Id = q.Id,
@@ -73,8 +74,6 @@ public class QuestionnaireController : ControllerBase
         };
     }
 
-
-
     [HttpPost]
     [Authorize(Roles = "Admin")]
     public async Task<ActionResult<QuestionnaireDTO>> CreateQuestionnaire(QuestionnaireDTO dto)
@@ -88,7 +87,6 @@ public class QuestionnaireController : ControllerBase
 
     [HttpPut("{id}")]
     [Authorize(Roles = "Admin")]
-
     public async Task<IActionResult> UpdateQuestionnaire(int id, QuestionnaireDTO dto)
     {
         if (id != dto.Id)
@@ -110,7 +108,6 @@ public class QuestionnaireController : ControllerBase
 
     [HttpDelete("{id}")]
     [Authorize(Roles = "Admin")]
-
     public async Task<IActionResult> DeleteQuestionnaire(int id)
     {
         var questionnaire = await _context.Questionnaires.FindAsync(id);
