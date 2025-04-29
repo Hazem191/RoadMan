@@ -48,7 +48,8 @@ public class QuestionnaireController : ControllerBase
     public async Task<ActionResult<QuestionnaireWithAnswersDTO>> GetQuestionnaire(int id)
     {
         var questionnaire = await _context.Questionnaires
-            .Include(q => q.QuestionnaireAnswers) // جلب الإجابات المرتبطة بالسؤال
+            .Include(q => q.QuestionnaireAnswers)
+            .OrderBy(q => q.SortOrder)
             .FirstOrDefaultAsync(q => q.Id == id);
 
         if (questionnaire == null)
@@ -60,10 +61,14 @@ public class QuestionnaireController : ControllerBase
         {
             Id = questionnaire.Id,
             Text = questionnaire.Text,
+            PageNumber = questionnaire.PageNumber,
+            SortOrder = questionnaire.SortOrder,
+            QuestionForm = questionnaire.QuestionForm.ToString(),
             Answers = questionnaire.QuestionnaireAnswers.Select(a => new QuestionnaireAnswerGetDTO
             {
                 Id = a.Id,
-                Text = a.Text,  
+                Text = a.Text,
+                NextPageNumber = a.NextPageNumber
             }).ToList()
         };
     }

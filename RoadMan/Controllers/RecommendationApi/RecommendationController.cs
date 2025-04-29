@@ -40,11 +40,11 @@ namespace RoadMan.Controllers.RecommentationApi
                 {
                     var trackResources = await GetTrackResourcesAsync(track, questionTypes.Language!.Value, questionTypes.ContentType!.Value, cancellationToken);
 
-                    var requestRecommendationBody = PrepareRecommendationAIRequest(userAnswers, trackResources, 10);
+                    var requestRecommendationBody = PrepareRecommendationAIRequest(userAnswers, trackResources, 5);
 
                     var recommendationsAI = await CallGeminiAPIAsync<RecommendationDto>(requestRecommendationBody);
 
-                    var requestQuizBody = PrepareQuizAIRequest(track.Name, 50);
+                    var requestQuizBody = PrepareQuizAIRequest(track.Name, 10);
 
                     var quizQuestionsAI = await CallGeminiAPIAsync<IEnumerable<QuizQuestionDto>>(requestQuizBody);
 
