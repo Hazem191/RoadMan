@@ -18,10 +18,5 @@ namespace RoadMan.Dtos.Account
         ErrorMessage = "Password must be at least 8 characters long, contain at least one uppercase letter," +
             " one lowercase letter, one number, and one special character.")]
         public string Password { get; set; } = null!;
-
-        [Required]
-        public string Photo { get; set; } = null!;
-
-        public DateTime DateOfBirth { get; set; }
     }
 }

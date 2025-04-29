@@ -28,10 +28,9 @@ public class User
 
     public string? GoogleId { get; set; }
 
-    [Required]
-    public string Photo { get; set; } = string.Empty;
+    public string? Photo { get; set; }
 
-    public DateTime DateOfBirth { get; set; }
+    public DateTime? DateOfBirth { get; set; }
 
     // Navigation Properties
     public virtual ICollection<UserNotification> UserNotifications { get; set; } = [];

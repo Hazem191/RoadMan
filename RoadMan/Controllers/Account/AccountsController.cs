@@ -16,15 +16,12 @@ using System.Text;
 
 [Route("api/[controller]")]
 [ApiController]
-public class AccountsController(
-    ApplicationDbContext context,
-    IConfiguration configuration,
-    IHttpClientFactory httpClientFactory
-    ) : ControllerBase
+public class AccountsController(ApplicationDbContext context, IConfiguration configuration) : ControllerBase
 {
     #region Regular Authentication
 
     [HttpPost("register")]
+    [AllowAnonymous]
     public async Task<IActionResult> Register([FromBody] RegisterPostDto model)
     {
         try
@@ -36,8 +33,6 @@ public class AccountsController(
             {
                 Name = model.Name,
                 Email = model.Email,
-                Photo = model.Photo,
-                DateOfBirth = model.DateOfBirth,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.Password)
             };
 
@@ -56,6 +51,7 @@ public class AccountsController(
     }
 
     [HttpPost("login")]
+    [AllowAnonymous]
     public async Task<IActionResult> Login([FromBody] LoginPostDto model)
     {
         try
@@ -105,6 +101,7 @@ public class AccountsController(
     }
 
     [HttpPost("refresh-token")]
+    [AllowAnonymous]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenDto model)
     {
         try
@@ -168,6 +165,7 @@ public class AccountsController(
     }
 
     [HttpPost("forgot-password")]
+    [AllowAnonymous]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgetPasswordDto model)
     {
         try
@@ -207,6 +205,7 @@ public class AccountsController(
     }
 
     [HttpPost("reset-password")]
+    [AllowAnonymous]
     public async Task<IActionResult> ResetPassword(ResetPasswordDto model)
     {
         var user = await context.Users
@@ -285,7 +284,6 @@ public class AccountsController(
         var token = GenerateJwtToken(user);
         return Ok(new { Token = token });
     }
-
 
     #endregion Google Authentication
 
