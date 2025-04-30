@@ -204,6 +204,21 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
         }
     }
 
+    [HttpPost("verify-otp")]
+    [AllowAnonymous]
+    public async Task<IActionResult> VerifyOtp([FromBody] VerfiyOTPDto model)
+    {
+        var user = await context.Users.SingleOrDefaultAsync(u => u.Email == model.Email);
+        if (user == null)
+            return BadRequest("User not found");
+
+        if (user.PasswordResetOTP != model.OTP || user.PasswordResetOTPExpiry < DateTime.UtcNow)
+            return BadRequest("Invalid or expired OTP");
+
+        return Ok("OTP verified");
+    }
+
+
     [HttpPost("reset-password")]
     [AllowAnonymous]
     public async Task<IActionResult> ResetPassword(ResetPasswordDto model)
