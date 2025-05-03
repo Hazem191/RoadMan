@@ -204,7 +204,7 @@ namespace RoadMan.Controllers.RecommentationApi
         {
             #region Purpose
 
-            var purposeAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.Purpose)?.Answer;
+            var purposeAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.Purpose)?.Answers.First();
 
             if (purposeAnswer == null)
                 throw new Exception("purpose not found");
@@ -217,7 +217,7 @@ namespace RoadMan.Controllers.RecommentationApi
 
             #region Language
 
-            var languageAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.Language)?.Answer;
+            var languageAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.Language)?.Answers.First();
 
             Language? language = null;
 
@@ -233,7 +233,7 @@ namespace RoadMan.Controllers.RecommentationApi
 
             #region ContentType
 
-            var contentTypeAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.ContentType)?.Answer;
+            var contentTypeAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.ContentType)?.Answers.First();
 
             ContentType? contentType = null;
 
@@ -249,7 +249,7 @@ namespace RoadMan.Controllers.RecommentationApi
 
             #region Level
 
-            var levelAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.Level)?.Answer;
+            var levelAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.Level)?.Answers.First();
 
             if (levelAnswer == null)
                 throw new Exception("level not found");
@@ -260,7 +260,7 @@ namespace RoadMan.Controllers.RecommentationApi
 
             #region Field
 
-            var fieldAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.Field)?.Answer;
+            var fieldAnswer = userAnswers.FirstOrDefault(c => c.QuestionType == QuestionType.Field)?.Answers.First();
 
             if (fieldAnswer == null)
                 throw new Exception("field not found");
@@ -300,13 +300,19 @@ namespace RoadMan.Controllers.RecommentationApi
                 await context.SaveChangesAsync(cancellationToken);
             }
 
+            //TODO: Validation question types will be only in frontend
+
             user.UserAnswers = model.UserAnswers
-                .Select(item => new UserQuestionnaireAnswer
-                {
-                    QuestionnaireId = item.QuestionId,
-                    QuestionnaireAnswerId = item.AnswerId,
-                    UserId = user.UserID,
-                }).ToList();
+                .SelectMany(item =>
+                    item.AnswerIds
+                        .Select(answerId => new UserQuestionnaireAnswer
+                        {
+                            QuestionnaireId = item.QuestionId,
+                            QuestionnaireAnswerId = answerId,
+                            UserId = user.UserID,
+                        })
+                )
+                .ToList();
 
             await context.SaveChangesAsync(cancellationToken);
         }
@@ -339,7 +345,8 @@ namespace RoadMan.Controllers.RecommentationApi
             return await context.Users
                 .Where(c => c.UserID == userId)
                 .SelectMany(c => c.UserAnswers)
-                .Select(c => new UserAnswersDto(c.Questionnaire.Text, c.QuestionnaireAnswer.Text, c.Questionnaire.QuestionType))
+                .GroupBy(c => c.QuestionnaireId)
+                .Select(c => new UserAnswersDto(c.First().Questionnaire.Text, c.First().Questionnaire.QuestionType, c.Select(c => c.QuestionnaireAnswer.Text).ToArray()))
                 .ToListAsync(cancellationToken);
         }
 
@@ -548,7 +555,7 @@ namespace RoadMan.Controllers.RecommentationApi
 
         private static dynamic PrepareRecommendationAIRequest(IEnumerable<UserAnswersDto> userAnswers, IEnumerable<TrackResource> trackResources, int numberOfQuestions)
         {
-            var userAnswersText = string.Join("\n", userAnswers.Select(c => $"{c.Questionnaire} {c.Answer}"));
+            var userAnswersText = string.Join("\n", userAnswers.Select(c => $"{c.Questionnaire} {string.Join(',', c.Answers)}"));
 
             var trackResourcesText = JsonConvert.SerializeObject(
                 trackResources.Select(c => new { c.TrackResourceId, c.Level, c.Url }),
@@ -582,7 +589,7 @@ namespace RoadMan.Controllers.RecommentationApi
                             - User preferences: {userAnswersText}
                             - Track Resource: {trackResourcesText}
 
-                            Suggest the most suitable learning track based Resource and retrieve Ids in JSON format just only json response
+                            Suggest the most suitable learning track based Resource and retrieve Ids in restricted JSON format just only json response as schema
                             and Generate quiz {numberOfQuestions} questions related to the resource. Each question should have 4 answer options
                             and one of them is correct answer random:
                             {jsonSchema}
@@ -618,7 +625,7 @@ namespace RoadMan.Controllers.RecommentationApi
                                 - Key Name: {keyName}
 
                                 Generate quiz {numberOfQuestions} questions related to the track. Each question should have 4 answer options
-                                and one of them is correct answer random in JSON format just only json response:
+                                and one of them is correct answer random in restricted JSON format just only json response as schema:
                                 {jsonSchema}
                                 """
                             }
@@ -651,15 +658,18 @@ namespace RoadMan.Controllers.RecommentationApi
                 -d '{jsonRequest}'
                 """;
 
-            Console.WriteLine("Generated cURL Command:");
-            Console.WriteLine(curlCommand);
+            logger.LogInformation("{Context}:: Generated cURL Command: {@Params}", nameof(CallGeminiAPIAsync), curlCommand);
 
             var response = await client.PostAsync(geminiUrl, content);
+
+            logger.LogInformation("{Context}:: response: {@Params}", nameof(CallGeminiAPIAsync), response);
 
             if (!response.IsSuccessStatusCode)
                 throw new Exception("Error in GET Request");
 
             var responseText = await response.Content.ReadAsStringAsync();
+
+            logger.LogInformation("{Context}:: responseText: {@Params}", nameof(CallGeminiAPIAsync), responseText);
 
             JObject responseObject = JObject.Parse(responseText);
 

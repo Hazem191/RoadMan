@@ -2,5 +2,5 @@
 
 namespace RoadMan.Dtos.Recommendations
 {
-    public record UserAnswersDto(string Questionnaire, string Answer, QuestionType QuestionType);
+    public record UserAnswersDto(string Questionnaire, QuestionType QuestionType, string[] Answers);
 }
