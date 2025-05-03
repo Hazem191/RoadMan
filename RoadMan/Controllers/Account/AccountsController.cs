@@ -1,7 +1,5 @@
 ﻿using Mailjet.Client;
 using Mailjet.Client.TransactionalEmails;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -29,26 +27,73 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
             if (await context.Users.AnyAsync(u => u.Email == model.Email))
                 return BadRequest("Email already exists");
 
+            var otp = RandomNumberGenerator.GetInt32(1000000).ToString("D6");
+
             var user = new User
             {
                 Name = model.Name,
                 Email = model.Email,
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.Password)
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.Password),
+                EmailVerificationOTP = otp,
+                EmailVerificationOTPExpiry = DateTime.UtcNow.AddMinutes(10),
+                IsEmailVerified = false
             };
 
             context.Users.Add(user);
             await context.SaveChangesAsync();
 
-            var token = GenerateJwtToken(user);
-            var refreshToken = await GenerateRefreshTokenAsync(user);
+            var client = new MailjetClient(configuration["Mailjet:ApiKey"], configuration["Mailjet:ApiSecret"]);
+            var email = new TransactionalEmailBuilder()
+                   .WithFrom(new SendContact("hazem.aldriny@gmail.com"))
+                   .WithTo(new SendContact(model.Email))
+                   .WithSubject("Verify your email")
+                   .WithHtmlPart($"Please use this OTP: '{otp}' to verify your email.")
+                   .Build();
 
-            return Ok(new { Token = token, RefreshToken = refreshToken });
+            var response = await client.SendTransactionalEmailAsync(email);
+            if (response.Messages.Length == 0 || response.Messages.All(c => c.Status != "success"))
+                return BadRequest("Failed to send verification email");
+
+            return Ok("Registration successful. Please check your emails for a message with your code to verify your account. Your code is 6 numbers long..");
+
         }
         catch (Exception ex)
         {
             return BadRequest(ex.Message);
         }
     }
+
+    [HttpPost("verify-email")]
+    [AllowAnonymous]
+    public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailDto model)
+    {
+        var user = await context.Users.SingleOrDefaultAsync(u => u.Email == model.Email);
+        if (user == null)
+            return NotFound("User not found");
+
+        if (user.IsEmailVerified)
+            return BadRequest("Email already verified");
+
+        if (user.EmailVerificationOTP != model.OTP)
+            return BadRequest("Invalid verification code");
+
+        // Email verified successfully
+        user.IsEmailVerified = true;
+
+        context.Users.Update(user);
+        await context.SaveChangesAsync();
+
+        // Generate JWT + Refresh Token
+        var token = GenerateJwtToken(user);
+        var refreshToken = await GenerateRefreshTokenAsync(user);
+
+        return Ok(new
+        {
+            Token = token,
+            RefreshToken = refreshToken
+        });
+    }
+
 
     [HttpPost("login")]
     [AllowAnonymous]
@@ -76,7 +121,7 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
 
     [Authorize]
     [HttpPost("sign-out")]
-    public async Task<IActionResult> SignOut()
+    public async Task<IActionResult> Signout()
     {
         try
         {
@@ -98,6 +143,43 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
         {
             return BadRequest(ex.Message);
         }
+    }
+
+    [Authorize]
+    [HttpPut("update-profile")]
+    public async Task<IActionResult> UpdateProfile(UpdateProfileDto model)
+    {
+        try
+        {
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userIdClaim))
+            {
+                return BadRequest("User ID claim is missing.");
+            }
+
+            if (!int.TryParse(userIdClaim, out var userId))
+            {
+                return BadRequest("Invalid User ID.");
+            }
+
+            var user = await context.Users.FindAsync(userId);
+            if (user == null)
+                return NotFound("User not found");
+
+            user.Name = model.Name;
+            user.Photo = model.Photo;
+            user.DateOfBirth = model.DateOfBirth;
+
+            context.Users.Update(user);
+            await context.SaveChangesAsync();
+
+            return Ok("Profile updated successfully");
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
+        }
+
     }
 
     [HttpPost("refresh-token")]
@@ -218,7 +300,6 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
         return Ok("OTP verified");
     }
 
-
     [HttpPost("reset-password")]
     [AllowAnonymous]
     public async Task<IActionResult> ResetPassword(ResetPasswordDto model)
@@ -228,7 +309,7 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
 
         if (user == null)
             return BadRequest("user not Found");
-        
+
         if (user.PasswordResetOTP != model.OTP || user.PasswordResetOTPExpiry < DateTime.UtcNow)
             return BadRequest("Invalid OTP");
 
@@ -245,59 +326,219 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
 
     #region Google Authentication
 
-    [HttpGet("google-login")]
-    public IActionResult Login()
+    [HttpPost("google-login")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GoogleLogin([FromBody] GoogleTokenRequest request)
     {
-        var authenticationProperties = new AuthenticationProperties
+        try
         {
-            RedirectUri = Url.Action("GoogleCallback")
-        };
-        return Challenge(authenticationProperties, GoogleDefaults.AuthenticationScheme);
+            // 1. Validate token using JwtSecurityTokenHandler
+            var handler = new JwtSecurityTokenHandler();
+            var jwtToken = handler.ReadToken(request.Token) as JwtSecurityToken; ; 
+
+            if (jwtToken == null)
+            {
+                return BadRequest(new { Error = "invalid_token", Message = "Token format is invalid" });
+            }
+
+            // 2. Extract claims from the token
+            var claims = jwtToken.Claims.ToDictionary(c => c.Type, c => c.Value);
+
+            // Required claims
+            var email = claims.GetValueOrDefault("email");
+            var googleId = claims.GetValueOrDefault("sub");
+            var name = claims.GetValueOrDefault("name");
+            var givenName = claims.GetValueOrDefault("given_name");
+            var familyName = claims.GetValueOrDefault("family_name");
+            var picture = claims.GetValueOrDefault("picture");
+            var emailVerified = claims.GetValueOrDefault("email_verified") == "true";
+
+
+            // 3. Validate required claims
+            if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(googleId))
+                return BadRequest(new { Error = "invalid_token", Message = "Missing required claims in token" });
+
+            // 4. Process user picture
+            picture = ProcessGooglePictureUrl(picture!);
+
+            // 5. Get best available name from claims
+            var bestName = GetBestAvailableName(name!, givenName!, familyName!, email);
+
+            // 6. Find or create user
+            var existingUser = await context.Users
+                .FirstOrDefaultAsync(u => u.Email == email || u.GoogleId == googleId);
+
+            if (existingUser == null)
+            {
+                var newUser = new User
+                {
+                    Name = bestName,
+                    Email = email,
+                    GoogleId = googleId,
+                    IsEmailVerified = emailVerified,
+                    Photo = picture,
+                    PasswordHash = string.Empty,
+                };
+
+                context.Users.Add(newUser);
+                await context.SaveChangesAsync();
+
+                return await GenerateAuthResponse(newUser, isNewUser: true);
+            }
+
+            // Handle existing user cases
+            if (existingUser.GoogleId == googleId)
+            {
+                if (ShouldUpdateUserInfo(existingUser, bestName, picture!))
+                {
+                    existingUser.Name = bestName;
+                    existingUser.Photo = picture;
+                    existingUser.IsEmailVerified = emailVerified;
+                    context.Users.Update(existingUser);
+                    await context.SaveChangesAsync();
+                }
+
+                return await GenerateAuthResponse(existingUser, isNewUser: false);
+            }
+
+            if (string.IsNullOrEmpty(existingUser.GoogleId) && !string.IsNullOrEmpty(existingUser.PasswordHash))
+            {
+                existingUser.GoogleId = googleId;
+                existingUser.IsEmailVerified = true;
+                existingUser.Photo = !string.IsNullOrEmpty(picture) ? picture : existingUser.Photo;
+                context.Users.Update(existingUser);
+                await context.SaveChangesAsync();
+
+                return await GenerateAuthResponse(existingUser, isNewUser: false);
+            }
+
+            return Conflict(new
+            {
+                Error = "account_conflict",
+                Message = "This email is already associated with another account",
+                ResolutionOptions = new[] { "Try different login method", "Contact support" }
+            });
+        }
+        catch (SecurityTokenException ex)
+        {
+            return Unauthorized(new
+            {
+                Error = "invalid_token",
+                Message = ex.Message,
+                DocumentationUrl = "/docs/auth/errors"
+            });
+        }
+        catch (DbUpdateException ex)
+        {
+            return HandleDatabaseError(ex);
+        }
+        catch (Exception )
+        {
+            return StatusCode(500, new
+            {
+                Error = "server_error",
+                Message = "An unexpected error occurred",
+                ReferenceId = Guid.NewGuid().ToString()
+            });
+        }
     }
 
-    [HttpGet("google-callback")]
-    public async Task<IActionResult> GoogleCallback()
+    private string GetBestAvailableName(string name, string givenName, string familyName, string email)
     {
-        var authenticateResult = await HttpContext.AuthenticateAsync(GoogleDefaults.AuthenticationScheme);
+        if (!string.IsNullOrEmpty(name) && name.Trim() != "")
+            return name.Trim();
 
-        if (!authenticateResult.Succeeded)
+        var combinedName = $"{givenName?.Trim()} {familyName?.Trim()}".Trim();
+        if (!string.IsNullOrEmpty(combinedName))
+            return combinedName;
+
+        if (!string.IsNullOrEmpty(email))
         {
-            Console.WriteLine($"Authentication failed: {authenticateResult.Failure?.Message}");
-            return BadRequest("Google authentication failed.");
+            var atIndex = email.IndexOf('@');
+            return atIndex > 0 ? email.Substring(0, atIndex) : email;
         }
 
-        var claims = authenticateResult.Principal?.Identities.FirstOrDefault()?.Claims
-            .Select(c => new { c.Type, c.Value }).ToList();
+        return "User";
+    }
 
-        var email = claims?.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value;
-        var name = claims?.FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value;
-        var photo = claims?.FirstOrDefault(c => c.Type == "picture")?.Value;
-        var googleId = claims?.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value;
+    private bool ShouldUpdateUserInfo(User user, string newName, string newPhoto)
+    {
+        bool nameChanged = !string.IsNullOrEmpty(newName) &&
+                          (string.IsNullOrEmpty(user.Name) || user.Name != newName);
 
-        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(googleId))
-            return BadRequest("Google authentication failed.");
+        bool photoChanged = !string.IsNullOrEmpty(newPhoto) &&
+                           (string.IsNullOrEmpty(user.Photo) || user.Photo != newPhoto);
 
-        // البحث عن المستخدم في قاعدة البيانات
-        var user = await context.Users.SingleOrDefaultAsync(u => u.Email == email);
+        return nameChanged || photoChanged;
+    }
 
-        if (user == null)
-        {
-            // تسجيل المستخدم الجديد في قاعدة البيانات
-            user = new User
-            {
-                Name = name ?? "Google User",
-                Email = email,
-                Photo = photo ?? "https://via.placeholder.com/150",
-                GoogleId = googleId,
-                DateOfBirth = DateTime.UtcNow, // تعيين تاريخ افتراضي، يفضل تغييره لاحقًا
-            };
-
-            context.Users.Add(user);
-            await context.SaveChangesAsync();
-        }
-
+    private async Task<IActionResult> GenerateAuthResponse(User user, bool isNewUser)
+    {
         var token = GenerateJwtToken(user);
-        return Ok(new { Token = token });
+        var refreshToken = await GenerateRefreshTokenAsync(user);
+
+        string photoUrl = !string.IsNullOrEmpty(user.Photo)
+        ? user.Photo
+        : $"{Request.Scheme}://{Request.Host}/images/default-profile.png";
+
+        return Ok(new AuthResponseDto
+        {
+            Token = token,
+            RefreshToken = refreshToken,
+            User = new UserAuthInfoDto
+            {
+                Id = user.UserID,
+                Name = user.Name ?? "User",
+                Email = user.Email,
+                PhotoUrl = photoUrl
+            },
+            Metadata = new AuthMetadataDto
+            {
+                IsNewUser = isNewUser,
+                FirstLogin = isNewUser ? DateTime.UtcNow : null
+            }
+        });
+    }
+    private string? ProcessGooglePictureUrl(string pictureUrl)
+    {
+        if (string.IsNullOrEmpty(pictureUrl))
+        {
+            return null;
+        }
+
+        // Ensure HTTPS for Google images
+        if (pictureUrl.StartsWith("http://lh3.googleusercontent.com/"))
+        {
+            pictureUrl = pictureUrl.Replace("http://", "https://");
+        }
+
+        // Add size parameter if missing (96x96 pixels)
+        if (pictureUrl.StartsWith("https://lh3.googleusercontent.com/") &&
+            !pictureUrl.Contains("=s") &&
+            !pictureUrl.Contains("?"))
+        {
+            pictureUrl += "=s96-c";
+        }
+
+        return pictureUrl;
+    }
+
+    private IActionResult HandleDatabaseError(DbUpdateException ex)
+    {
+        var error = ex.InnerException?.Message ?? ex.Message;
+
+        if (error.Contains("IX_Users_Email"))
+            return Conflict(new { Error = "email_exists", Message = "Email already registered" });
+
+        if (error.Contains("IX_Users_GoogleId"))
+            return Conflict(new { Error = "google_id_exists", Message = "Google account already linked" });
+
+        return StatusCode(500, new
+        {
+            Error = "database_error",
+            Message = "Could not save user data",
+            Details = error
+        });
     }
 
     #endregion Google Authentication
@@ -308,7 +549,7 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
     {
         var claims = new List<Claim>
         {
-        new(ClaimTypes.NameIdentifier, user.UserID.ToString()), // المفروض رقم
+        new(ClaimTypes.NameIdentifier, user.UserID.ToString()),
         new(ClaimTypes.Name, user.Name),
         new(ClaimTypes.Email, user.Email)
         };
@@ -377,6 +618,7 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
 
         return principal;
     }
+}
+
 
     #endregion JWT Helpers
-}

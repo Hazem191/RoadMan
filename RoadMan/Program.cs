@@ -2,7 +2,7 @@
 using Hangfire.Dashboard;
 using Hangfire.Dashboard.BasicAuthorization;
 using Hangfire.MemoryStorage;
-using Hangfire.SqlServer;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -17,24 +17,19 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
 
 var jwtSecretKey = builder.Configuration["Jwt:Key"];
-var ConnectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 
-#region builderServices
+// Add services
+#region Services
 
-#region AddControllers
-
-// Add services to the container.
 builder.Services.AddControllers();
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpClient();
 
-builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(ConnectionString).UseLazyLoadingProxies());
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseSqlServer(connectionString).UseLazyLoadingProxies());
 
-#endregion AddControllers
-
-#region Swagger
-
-// Configure Swagger
+// Swagger
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -52,12 +47,11 @@ builder.Services.AddSwaggerGen(options =>
     });
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
+        In = ParameterLocation.Header,
         Name = "Authorization",
         Type = SecuritySchemeType.ApiKey,
         Scheme = "Bearer",
-        BearerFormat = "JWT",
-        In = ParameterLocation.Header,
-        Description = "Enter your JWT key"
+        BearerFormat = "JWT"
     });
     options.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
@@ -72,22 +66,31 @@ builder.Services.AddSwaggerGen(options =>
                 Name = "Bearer",
                 In = ParameterLocation.Header,
             },
-           new List<string>()
+            new List<string>()
         }
     });
 });
 
-#endregion Swagger
+// CORS
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAllOrigins", policy =>
+    {
+        policy.AllowAnyOrigin()
+              .AllowAnyMethod()
+              .AllowAnyHeader();
+    });
+});
 
-#region Authentication
-
-// Configure Authentication
+// Authentication
 builder.Services
     .AddAuthentication(options =>
     {
         options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
         options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultSignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
     })
+    .AddCookie()
     .AddJwtBearer(options =>
     {
         options.RequireHttpsMetadata = false;
@@ -100,17 +103,16 @@ builder.Services
             ValidateIssuerSigningKey = true,
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)),
+           
         };
-
         options.Events = new JwtBearerEvents
         {
             OnMessageReceived = context =>
             {
-                // Allow token in query string for WebSocket
                 var accessToken = context.Request.Headers["Authorization"];
-
                 var path = context.HttpContext.Request.Path;
+
                 if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/notificationHub"))
                 {
                     context.Token = accessToken.ToString().Replace("Bearer ", "");
@@ -119,29 +121,15 @@ builder.Services
                 return Task.CompletedTask;
             }
         };
-    });
-
-#endregion Authentication
-
-#region Cors
-
-// Configure CORS
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("AllowAll", policy =>
+    })
+    .AddGoogle(options =>
     {
-        policy.WithOrigins("*")
-              .AllowAnyMethod()
-              .AllowAnyHeader();
+        options.ClientId = builder.Configuration["Authentication:Google:ClientId"]!;
+        options.ClientSecret = builder.Configuration["Authentication:Google:ClientSecret"]!;
     });
-});
 
-#endregion Cors
-
-#region NotificationServices
-
+// SignalR, Hangfire, Notifications
 builder.Services.AddSignalR();
-//builder.Services.AddHangfire(config => config.UseSqlServerStorage(ConnectionString));
 builder.Services.AddHangfire(config => config.UseMemoryStorage());
 builder.Services.AddHangfireServer();
 
@@ -149,67 +137,68 @@ builder.Services.AddSingleton<NotificationService>();
 builder.Services.AddHostedService<NotificationSchedulerService>();
 builder.Services.AddSingleton<IUserIdProvider, CustomUserIdProvider>();
 
-#endregion NotificationServices
-
-#endregion builderServices
+#endregion
 
 var app = builder.Build();
 
-#region appUses
+// Middleware
+#region Middleware
 
-// Configure the HTTP request pipeline.
+app.UseHttpsRedirection();
+
 app.UseSwagger();
 app.UseSwaggerUI(c =>
 {
     c.SwaggerEndpoint("/swagger/v1/swagger.json", "RoadMan API v1");
 });
 
-app.UseCors("AllowAll");
-
-app.UseHttpsRedirection();
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapControllers();
 
-app.MapGet("", () => Results.Content(
-    "<html><body><h1>Welcome to RoadMan API!</h1><p>V1.0</p></body></html>",
-    "text/html"
-));
+app.UseCors("AllowAllOrigins");
 
-#endregion appUses
 
-#region NotificationsApp
-
-// Map the SignalR hub
-app.MapHub<NotificationHub>("/notificationHub");
-
-// Use Hangfire Dashboard for monitoring jobs (optional)
-//app.UseHangfireDashboard();
+// Hangfire Dashboard
 app.UseHangfireDashboard("/hangfire", new DashboardOptions
 {
-    Authorization = [
+    Authorization = new[]
+    {
         new BasicAuthAuthorizationFilter(
-                new BasicAuthAuthorizationFilterOptions
+            new BasicAuthAuthorizationFilterOptions
+            {
+                SslRedirect = false,
+                RequireSsl = false,
+                LoginCaseSensitive = true,
+                Users = new[]
                 {
-                    SslRedirect = false,
-                    RequireSsl = false,
-                    LoginCaseSensitive = true,
-                    Users =
-                    [
-                        new BasicAuthAuthorizationUser
-                        {
-                            Login = "admin",
-                            PasswordClear = "123" // ⚠️ Not secure for production!
-                        }
-                    ]
-                })
-        ]
+                    new BasicAuthAuthorizationUser
+                    {
+                        Login = "admin",
+                        PasswordClear = "123" // ⚠️ Not secure for production!
+                    }
+                }
+            })
+    }
 });
+
+// SignalR Hub
+app.MapHub<NotificationHub>("/notificationHub");
+
+// Controllers
+app.MapControllers();
+
+// Root welcome page
+app.MapGet("", () => Results.Content(
+    "<html><body><h1>Welcome to RoadMan API!</h1><p>V1.0</p></body></html>", "text/html"));
+
+#endregion
+
+// Hangfire Jobs
+#region Hangfire Jobs
 
 var timezone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
 
-// Schedule recurring job to send lesson reminders and motivation
 RecurringJob.AddOrUpdate(
     "send-daily-lesson-reminder",
     () => app.Services.GetRequiredService<NotificationService>().SendRemindersAsync(),
@@ -217,11 +206,11 @@ RecurringJob.AddOrUpdate(
     new RecurringJobOptions { TimeZone = timezone });
 
 RecurringJob.AddOrUpdate(
-"send-daily-motivation",
+    "send-daily-motivation",
     () => app.Services.GetRequiredService<NotificationService>().SendMotivationsAsync(),
     builder.Configuration["Agents:Motivation"],
     new RecurringJobOptions { TimeZone = timezone });
 
-#endregion NotificationsApp
+#endregion
 
 app.Run();

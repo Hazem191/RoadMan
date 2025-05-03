@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
 using RoadMan.Dtos.Recommendations;
+using RoadMan.Dtos.Recommendations.Response;
 using RoadMan.Dtos.Recommentations;
 using RoadMan.Models;
 using RoadMan.Models.Questionnaires;
@@ -79,6 +80,9 @@ namespace RoadMan.Controllers.RecommentationApi
 
         [Authorize]
         [HttpGet]
+        [ProducesResponseType(typeof(RecommendationResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetRecommendation(CancellationToken cancellationToken = default)
         {
             try
@@ -99,12 +103,20 @@ namespace RoadMan.Controllers.RecommentationApi
             }
             catch (Exception ex)
             {
-                return BadRequest(ex.Message);
+                return BadRequest(new ProblemDetails
+                {
+                    Title = "Error retrieving recommendation",
+                    Detail = ex.Message
+                });
             }
         }
 
         [Authorize]
         [HttpGet("Final-Quiz")]
+        [ProducesResponseType(typeof(QuizDto), StatusCodes.Status200OK)] // النجاح
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)] // خطأ في الطلب
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)] // غير مصرح
+        [ProducesResponseType(StatusCodes.Status404NotFound)] // لم يتم العثور
         public async Task<IActionResult> GetQuiz(CancellationToken cancellationToken = default)
         {
             try
@@ -128,6 +140,9 @@ namespace RoadMan.Controllers.RecommentationApi
         [Authorize]
         [HttpGet("Jobs")]
         //[ProducesResponseType(typeof(), 200)]
+        [ProducesResponseType(typeof(List<JobResponseDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetJobs(CancellationToken cancellationToken = default)
         {
             try
@@ -156,7 +171,9 @@ namespace RoadMan.Controllers.RecommentationApi
             {
                 var user = await GetUserAsync();
 
-                var userRecommendationResource = await context.UserRecommendationResources.SingleOrDefaultAsync(c => c.Id == id);
+                var userRecommendationResource = await context.UserRecommendationResources
+                            .Include(urr => urr.UserRecommendation) // Make sure to include related data
+                            .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
                 ArgumentNullException.ThrowIfNull(userRecommendationResource);
 
@@ -447,80 +464,82 @@ namespace RoadMan.Controllers.RecommentationApi
 
         private static dynamic MapRecommendationResponse(UserRecommendation userRecommendation, Quiz? quiz, IEnumerable<UserRecommendationJob> userRecommendationJobs)
         {
-            return new
+            return new RecommendationResponseDto
             {
-                userRecommendation.Id,
-                userRecommendation.Level,
-                userRecommendation.Track?.TrackId,
-                trackName = userRecommendation.Track?.Name,
-                learningPath = userRecommendation.UserRecommendationResources
-                .Select((item, index) => new
-                {
-                    LevelNumber = index + 1,
-                    item.Id,
-                    item.ProgressStatus,
-                    item.TrackResource?.TrackResourceId,
-                    item.TrackResource?.Url,
-                    item.TrackResource?.Title,
-                    item.TrackResource?.Level,
-                    item.TrackResource?.Language,
-                    item.TrackResource?.TypeOfContent,
-                    item.TrackResource?.EstimatedDuration,
-                    lessons = item.TrackResource?.Lessons.Select((lesson, index) => new
-                    {
-                        lessonNumber = index + 1,
-                        lesson.Id,
-                        lesson.Title,
-                        lesson.Url,
-                        lesson.EstimatedDuration
-                    }),
-                    quiz = MapQuizeResponse(userRecommendation.Quizzes.FirstOrDefault() ?? new Quiz())
-                }),
-                quiz = quiz is null ? null : MapQuizeResponse(quiz),
-                jobs = MapJobsResponse(userRecommendationJobs)
+                Id = userRecommendation.Id,
+                Level = userRecommendation.Level,
+                TrackId = userRecommendation.Track?.TrackId,
+                TrackName = userRecommendation.Track?.Name,
+                LearningPath = userRecommendation.UserRecommendationResources
+                     .Select((item, index) => new LearningPathItemDto
+                     {
+                         LevelNumber = index + 1,
+                         Id = item.Id,
+                         ProgressStatus = item.ProgressStatus,
+                         TrackResourceId = item.TrackResource?.TrackResourceId,
+                         Url = item.TrackResource?.Url,
+                         Title = item.TrackResource?.Title,
+                         Level = item.TrackResource?.Level,
+                         Language = item.TrackResource?.Language,
+                         TypeOfContent = item.TrackResource?.TypeOfContent,
+                         EstimatedDuration = item.TrackResource?.EstimatedDuration,
+                         Lessons = item.TrackResource?.Lessons.Select((lesson, idx) => new LessonDto
+                         {
+                             LessonNumber = idx + 1,
+                             Id = lesson.Id,
+                             Title = lesson.Title,
+                             Url = lesson.Url,
+                             EstimatedDuration = lesson.EstimatedDuration
+                         }).ToList() ?? new List<LessonDto>(),
+                         Quiz = MapQuizeResponse(item.Quizzes.FirstOrDefault()!)
+                     }).ToList(),
+                Quiz = quiz == null ? null : MapQuizeResponse(quiz),
+                Jobs = MapJobsResponse(userRecommendationJobs)
             };
         }
 
-        private static dynamic MapQuizeResponse(Quiz quiz)
+        private static QuizDto? MapQuizeResponse(Quiz quiz)
         {
-            return new
+            if (quiz == null) return null;
+
+            return new QuizDto
             {
-                quiz.Id,
-                quiz.Title,
-                quiz.CreatedAt,
-                questions = quiz.Questions?.Select(question => new
+                Id = quiz.Id,
+                Title = quiz.Title,
+                CreatedAt = quiz.CreatedAt,
+                Questions = quiz.Questions.Select(q => new QuestionDto
                 {
-                    question.Id,
-                    question.Text,
-                    answers = question.Answers?.Select(answer => new
+                    Id = q.Id,
+                    Text = q.Text,
+                    Answers = q.Answers.Select(a => new Dtos.Recommendations.Response.AnswerDto
                     {
-                        answer.Id,
-                        answer.Text,
-                        answer.IsCorrect
-                    })
-                })
+                        Id = a.Id,
+                        Text = a.Text,
+                        IsCorrect = a.IsCorrect
+                    }).ToList()
+                }).ToList()
             };
         }
 
         private static dynamic MapJobsResponse(IEnumerable<UserRecommendationJob> userRecommendationJobs)
         {
-            return userRecommendationJobs.Select(item => new
+            return userRecommendationJobs.Select(item => new JobResponseDto
             {
-                item.Id,
-                item.JobId,
-                item.JobResource?.Job?.Title,
-                item.JobResource?.Job?.Description,
-                item.JobResource?.Job?.Requirements,
-                item.JobResource?.Salary,
-                item.JobResource?.Url,
-                item.JobResource?.Level,
-                item.JobResource?.Location,
-                item.JobResource?.WorkModel,
-                item.JobResource?.JobType,
-                item.JobResource?.JobDetails,
-                item.JobResource?.JobResponsibilities,
-                item.JobResource?.Company
-            });
+                Id = item.Id,
+                JobId = item.JobId,
+                Title = item.JobResource?.Job?.Title,
+                Description = item.JobResource?.Job?.Description,
+                Requirements = item.JobResource?.Job?.Requirements,
+                Salary = item.JobResource?.Salary,
+                Url = item.JobResource?.Url,
+                Level = item.JobResource?.Level,
+                Location = item.JobResource?.Location,
+                WorkModel = item.JobResource?.WorkModel,
+                JobType = item.JobResource?.JobType,
+                JobDetails = item.JobResource?.JobDetails,
+                JobResponsibilities = item.JobResource?.JobResponsibilities,
+                Company = item.JobResource?.Company
+            }).ToList();
         }
 
         private static dynamic PrepareRecommendationAIRequest(IEnumerable<UserAnswersDto> userAnswers, IEnumerable<TrackResource> trackResources, int numberOfQuestions)

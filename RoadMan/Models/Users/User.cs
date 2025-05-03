@@ -25,6 +25,10 @@ public class User
     public string? PasswordResetOTP { get; set; }
 
     public DateTime? PasswordResetOTPExpiry { get; set; }
+    public string? EmailVerificationOTP { get; set; }
+    public DateTime? EmailVerificationOTPExpiry { get; set; }
+    public bool IsEmailVerified { get; set; } = false;
+
 
     public string? GoogleId { get; set; }
 
