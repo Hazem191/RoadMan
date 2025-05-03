@@ -14,7 +14,7 @@ using System.Text;
 
 [Route("api/[controller]")]
 [ApiController]
-public class AccountsController(ApplicationDbContext context, IConfiguration configuration) : ControllerBase
+public class AccountsController(ApplicationDbContext context, IConfiguration configuration, ILogger<AccountsController> logger) : ControllerBase
 {
     #region Regular Authentication
 
@@ -101,6 +101,8 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
     {
         try
         {
+            logger.LogInformation("{Context}:: Init : {Params}", nameof(Login), model.Email);
+
             var user = await context.Users.SingleOrDefaultAsync(u => u.Email == model.Email);
 
             if (user == null)

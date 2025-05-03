@@ -10,13 +10,53 @@ using Microsoft.OpenApi.Models;
 using RoadMan.Hubs;
 using RoadMan.Models;
 using RoadMan.Services;
+using Serilog.Sinks.MSSqlServer;
+using Serilog;
+using System.Collections.ObjectModel;
 using System.Text;
+using Serilog.Events;
+using Serilog.Formatting.Json;
+using System.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
 
 var jwtSecretKey = builder.Configuration["Jwt:Key"];
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
+Log.Logger = new LoggerConfiguration()
+    .MinimumLevel.Debug()
+    .Enrich.FromLogContext()
+    .Enrich.WithClientIp()
+    .Enrich.WithEnvironmentName()
+    .Enrich.WithMachineName()
+    .Enrich.WithProcessId()
+    .Enrich.WithProcessName()
+    .Enrich.WithThreadId()
+    //.MinimumLevel.Override("Microsoft.AspNetCore.Hosting", LogEventLevel.Information)
+    //.MinimumLevel.Override("Microsoft.AspNetCore.Routing", LogEventLevel.Information)
+    .WriteTo.Console(new JsonFormatter())
+    .WriteTo.Debug(new JsonFormatter())
+    .WriteTo.MSSqlServer(
+        connectionString: connectionString,
+        sinkOptions: new MSSqlServerSinkOptions
+        {
+            TableName = "Logs",
+            AutoCreateSqlTable = true
+        },
+        restrictedToMinimumLevel: LogEventLevel.Debug,
+        columnOptions: new ColumnOptions
+        {
+            AdditionalColumns = new Collection<SqlColumn>
+            {
+                new SqlColumn("UserName", SqlDbType.NVarChar, dataLength: 100)
+            }
+        }
+    )
+    .CreateLogger();
+
+
+builder.Services.AddSerilog();
 
 // Add services
 
@@ -139,6 +179,8 @@ builder.Services.AddSingleton<IUserIdProvider, CustomUserIdProvider>();
 #endregion Services
 
 var app = builder.Build();
+
+app.UseSerilogRequestLogging();
 
 // Middleware
 

@@ -19,7 +19,7 @@ namespace RoadMan.Controllers.RecommentationApi
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class RecommendationController(ApplicationDbContext context, IConfiguration configuration) : ControllerBase
+    public class RecommendationController(ApplicationDbContext context, IConfiguration configuration, ILogger<RecommendationController> logger) : ControllerBase
     {
         [Authorize]
         [HttpPost]
@@ -27,6 +27,8 @@ namespace RoadMan.Controllers.RecommentationApi
         {
             try
             {
+                logger.LogInformation("{Context}:: Init : {@Params}", nameof(AddRecommendation), model);
+
                 var user = await GetUserAsync();
 
                 await SaveUserAnswersAsync(model, user, cancellationToken);
@@ -74,6 +76,8 @@ namespace RoadMan.Controllers.RecommentationApi
             }
             catch (Exception ex)
             {
+                logger.LogError(ex, "{Context}:: Error", nameof(AddRecommendation));
+
                 return BadRequest(ex.Message);
             }
         }
