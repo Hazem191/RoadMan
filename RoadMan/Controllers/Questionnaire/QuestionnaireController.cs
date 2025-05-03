@@ -1,8 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using RoadMan.Dtos;
 using RoadMan.Dtos.Questionnaires;
 using RoadMan.Models;
 using RoadMan.Models.Questionnaires;

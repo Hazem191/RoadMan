@@ -1,5 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations.Schema;
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace RoadMan.Models.JobsModel
 {
@@ -17,6 +17,7 @@ namespace RoadMan.Models.JobsModel
 
         [Required]
         public string Url { get; set; } = string.Empty;
+
         public string Salary { get; set; } = string.Empty;
         public string Location { get; set; } = string.Empty;
         public string Company { get; set; } = string.Empty;
@@ -27,6 +28,7 @@ namespace RoadMan.Models.JobsModel
 
         [ForeignKey("Job")]
         public int JobId { get; set; }
+
         public virtual Job Job { get; set; } // الربط بين مصدر الوظيفة والوظيفة نفسها
     }
 }

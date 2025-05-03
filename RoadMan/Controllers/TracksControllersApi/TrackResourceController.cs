@@ -10,26 +10,26 @@ namespace RoadMan.Controllers.TracksControllersApi
     [Route("api/[controller]")]
     [ApiController]
     [Authorize(Roles = "Admin")]
-
     public class TrackResourceController : ControllerBase
     {
         private readonly ApplicationDbContext _context;
+
         public TrackResourceController(ApplicationDbContext context)
         {
             _context = context;
         }
-        [HttpGet]
 
+        [HttpGet]
         public async Task<ActionResult<IEnumerable<TrackResource>>> GetTrackResources()
         {
             var resources = await _context.TrackResources
              .Select(tr => new TrackResourceDTO
-            {
-                TrackResourceId = tr.TrackResourceId,
-                Level = tr.Level,
-                Language = tr.Language,
-                Url = tr.Url
-            }).ToListAsync();
+             {
+                 TrackResourceId = tr.TrackResourceId,
+                 Level = tr.Level,
+                 Language = tr.Language,
+                 Url = tr.Url
+             }).ToListAsync();
 
             return Ok(resources);
         }
@@ -40,7 +40,7 @@ namespace RoadMan.Controllers.TracksControllersApi
             var trackResource = await _context.TrackResources.Include(tr => tr.Track)
                                                              .FirstOrDefaultAsync(tr => tr.TrackResourceId == id);
 
-            if (trackResource == null) 
+            if (trackResource == null)
                 return NotFound();
 
             var trackResourceDto = new TrackResourceDTO
@@ -64,7 +64,7 @@ namespace RoadMan.Controllers.TracksControllersApi
                 Level = trackResourceDto.Level,
                 Language = trackResourceDto.Language,
                 Url = trackResourceDto.Url,
-                TrackId = trackResourceDto.TrackId 
+                TrackId = trackResourceDto.TrackId
             };
 
             _context.TrackResources.Add(trackResource);

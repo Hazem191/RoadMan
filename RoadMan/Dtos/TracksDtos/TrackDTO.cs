@@ -1,6 +1,4 @@
-﻿using RoadMan.Models.TracksModel;
-
-namespace RoadMan.Dtos.TracksDtos
+﻿namespace RoadMan.Dtos.TracksDtos
 {
     public class TrackDTO
     {

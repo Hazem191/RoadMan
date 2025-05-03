@@ -4,7 +4,6 @@ namespace RoadMan.Dtos.Account
 {
     public class VerfiyOTPDto
     {
-
         [Required]
         public string Email { get; set; } = null!;
 

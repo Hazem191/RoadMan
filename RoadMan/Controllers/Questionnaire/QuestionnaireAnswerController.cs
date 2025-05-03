@@ -5,7 +5,6 @@ using RoadMan.Dtos.Questionnaires;
 using RoadMan.Models;
 using RoadMan.Models.Questionnaires;
 
-
 [ApiController]
 [Route("api/[controller]")]
 public class QuestionnaireAnswerController : ControllerBase
@@ -32,7 +31,6 @@ public class QuestionnaireAnswerController : ControllerBase
 
     [HttpPost]
     [Authorize(Roles = "Admin")]
-
     public async Task<ActionResult<QuestionnaireAnswerDTO>> CreateAnswer(QuestionnaireAnswerDTO dto)
     {
         var answer = new QuestionnaireAnswer

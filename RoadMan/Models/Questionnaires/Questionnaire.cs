@@ -21,7 +21,6 @@ namespace RoadMan.Models.Questionnaires
 
     public record QuestionTypeResult(Purpose Purpose, Language? Language, ContentType? ContentType, Level Level, string Field);
 
-
     public enum QuestionForm
     {
         Flow = 1,

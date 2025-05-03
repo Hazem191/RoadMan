@@ -5,7 +5,6 @@ using RoadMan.Dtos.TracksDtos;
 using RoadMan.Models;
 using RoadMan.Models.TracksModel;
 
-
 namespace RoadMan.Controllers.TracksControllersApi
 {
     [Route("api/[controller]")]
@@ -14,16 +13,17 @@ namespace RoadMan.Controllers.TracksControllersApi
     public class TracksController : ControllerBase
     {
         private readonly ApplicationDbContext _context;
+
         public TracksController(ApplicationDbContext context)
         {
-                _context = context;
+            _context = context;
         }
 
         [HttpGet]
         public async Task<ActionResult<IEnumerable<Track>>> GetTracks()
         {
             var tracks = await _context.Tracks
-                .Include(t =>t.TrackResources)
+                .Include(t => t.TrackResources)
                 .Select(t => new TrackWithResourcesDTO
                 {
                     TrackId = t.TrackId,
@@ -44,7 +44,7 @@ namespace RoadMan.Controllers.TracksControllersApi
         [HttpGet("{id}")]
         public async Task<ActionResult<TrackWithResourcesDTO>> GetTrack(int id)
         {
-            var track= await _context.Tracks
+            var track = await _context.Tracks
                 .Include(t => t.TrackResources)
                 .FirstOrDefaultAsync(t => t.TrackId == id);
 
@@ -87,11 +87,10 @@ namespace RoadMan.Controllers.TracksControllersApi
         }
 
         [HttpPut("{id}")]
-
-        public async Task<ActionResult> UpdateTrack (int id ,[FromBody]Track track)
+        public async Task<ActionResult> UpdateTrack(int id, [FromBody] Track track)
         {
             if (id != track.TrackId)
-              return BadRequest("TrackId didn't match");
+                return BadRequest("TrackId didn't match");
 
             _context.Entry(track).State = EntityState.Modified;
 
@@ -101,11 +100,10 @@ namespace RoadMan.Controllers.TracksControllersApi
             }
             catch (DbUpdateConcurrencyException)
             {
-
                 if (!_context.Tracks.Any(t => t.TrackId == id)) return NotFound();
                 else throw;
             }
-            
+
             return Ok();
         }
 

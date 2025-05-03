@@ -1,6 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
-
-namespace RoadMan.Dtos.User
+﻿namespace RoadMan.Dtos.User
 {
     public class UserJobDto
     {

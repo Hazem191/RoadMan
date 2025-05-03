@@ -1,6 +1,4 @@
-﻿using RoadMan.Models.Questionnaires;
-
-namespace RoadMan.Dtos.Questionnaires
+﻿namespace RoadMan.Dtos.Questionnaires
 {
     public class QuestionnaireWithAnswersDTO
     {

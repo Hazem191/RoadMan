@@ -6,6 +6,7 @@ namespace RoadMan.Dtos.Account
     {
         [Required]
         public string Email { get; set; } = null!;
+
         [Required]
         public string OTP { get; set; } = null!;
     }

@@ -29,7 +29,6 @@ public class User
     public DateTime? EmailVerificationOTPExpiry { get; set; }
     public bool IsEmailVerified { get; set; } = false;
 
-
     public string? GoogleId { get; set; }
 
     public string? Photo { get; set; }

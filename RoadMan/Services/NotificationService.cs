@@ -59,6 +59,5 @@ public class NotificationService(IServiceProvider serviceProvider)
                 userNotififcation.Read
             });
         }
-
     }
 }

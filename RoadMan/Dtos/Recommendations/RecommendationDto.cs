@@ -1,6 +1,4 @@
-﻿using Newtonsoft.Json;
-
-namespace RoadMan.Dtos.Recommendations
+﻿namespace RoadMan.Dtos.Recommendations
 {
     public class RecommendationDto
     {

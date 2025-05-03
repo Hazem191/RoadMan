@@ -21,7 +21,6 @@ namespace RoadMan.Models.TracksModel
         [Required]
         public string Url { get; set; } = string.Empty;
 
-
         [Required, MaxLength(20)]
         public string TypeOfContent { get; set; } = string.Empty;
 

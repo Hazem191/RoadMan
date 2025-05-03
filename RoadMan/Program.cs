@@ -1,5 +1,4 @@
 ﻿using Hangfire;
-using Hangfire.Dashboard;
 using Hangfire.Dashboard.BasicAuthorization;
 using Hangfire.MemoryStorage;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -20,6 +19,7 @@ var jwtSecretKey = builder.Configuration["Jwt:Key"];
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 
 // Add services
+
 #region Services
 
 builder.Services.AddControllers();
@@ -104,7 +104,6 @@ builder.Services
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Audience"],
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)),
-           
         };
         options.Events = new JwtBearerEvents
         {
@@ -137,11 +136,12 @@ builder.Services.AddSingleton<NotificationService>();
 builder.Services.AddHostedService<NotificationSchedulerService>();
 builder.Services.AddSingleton<IUserIdProvider, CustomUserIdProvider>();
 
-#endregion
+#endregion Services
 
 var app = builder.Build();
 
 // Middleware
+
 #region Middleware
 
 app.UseHttpsRedirection();
@@ -157,7 +157,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.UseCors("AllowAllOrigins");
-
 
 // Hangfire Dashboard
 app.UseHangfireDashboard("/hangfire", new DashboardOptions
@@ -192,9 +191,10 @@ app.MapControllers();
 app.MapGet("", () => Results.Content(
     "<html><body><h1>Welcome to RoadMan API!</h1><p>V1.0</p></body></html>", "text/html"));
 
-#endregion
+#endregion Middleware
 
 // Hangfire Jobs
+
 #region Hangfire Jobs
 
 var timezone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
@@ -211,6 +211,6 @@ RecurringJob.AddOrUpdate(
     builder.Configuration["Agents:Motivation"],
     new RecurringJobOptions { TimeZone = timezone });
 
-#endregion
+#endregion Hangfire Jobs
 
 app.Run();

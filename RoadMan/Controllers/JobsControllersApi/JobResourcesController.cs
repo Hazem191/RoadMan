@@ -1,17 +1,15 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using RoadMan.Dtos.JobsDtos;
 using RoadMan.Dtos.JobsDtos.JobResource;
 using RoadMan.Models;
 using RoadMan.Models.JobsModel;
+
 namespace RoadMan.Controllers.JobsControllersApi
 {
-
     [Route("api/jobresources")]
     [ApiController]
     [Authorize(Roles = "Admin")]
-
     public class JobResourcesController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -56,7 +54,6 @@ namespace RoadMan.Controllers.JobsControllersApi
             });
         }
 
-
         [HttpPost]
         public async Task<ActionResult<JobResource>> CreateJobResource(JobResourceCreateDTO jobResourceDTO)
         {
@@ -93,6 +90,7 @@ namespace RoadMan.Controllers.JobsControllersApi
 
             return NoContent();
         }
+
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteJobResource(int id)
         {

@@ -1,5 +1,4 @@
 ﻿using RoadMan.Models.TracksModel;
-using System.ComponentModel.DataAnnotations;
 
 namespace RoadMan.Models.NotificationModel
 {

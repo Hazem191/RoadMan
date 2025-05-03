@@ -10,6 +10,5 @@ namespace RoadMan.Dtos.JobsDtos.Job
         public int TrackId { get; set; }
         public string TrackName { get; set; } = string.Empty;  // إضافة اسم التراك عند الاسترجاع
         public List<JobResourceDTO> JobResources { get; set; } = new List<JobResourceDTO>();
-
     }
 }
