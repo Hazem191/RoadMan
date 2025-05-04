@@ -55,7 +55,6 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
                 return BadRequest("Failed to send verification email");
 
             return Ok("Registration successful. Please check your emails for a message with your code to verify your account. Your code is 6 numbers long..");
-
         }
         catch (Exception ex)
         {
@@ -93,7 +92,6 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
             RefreshToken = refreshToken
         });
     }
-
 
     [HttpPost("login")]
     [AllowAnonymous]
@@ -181,7 +179,6 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
         {
             return BadRequest(ex.Message);
         }
-
     }
 
     [HttpPost("refresh-token")]
@@ -336,7 +333,7 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
         {
             // 1. Validate token using JwtSecurityTokenHandler
             var handler = new JwtSecurityTokenHandler();
-            var jwtToken = handler.ReadToken(request.Token) as JwtSecurityToken; ; 
+            var jwtToken = handler.ReadToken(request.Token) as JwtSecurityToken; ;
 
             if (jwtToken == null)
             {
@@ -354,7 +351,6 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
             var familyName = claims.GetValueOrDefault("family_name");
             var picture = claims.GetValueOrDefault("picture");
             var emailVerified = claims.GetValueOrDefault("email_verified") == "true";
-
 
             // 3. Validate required claims
             if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(googleId))
@@ -434,7 +430,7 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
         {
             return HandleDatabaseError(ex);
         }
-        catch (Exception )
+        catch (Exception)
         {
             return StatusCode(500, new
             {
@@ -501,6 +497,7 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
             }
         });
     }
+
     private string? ProcessGooglePictureUrl(string pictureUrl)
     {
         if (string.IsNullOrEmpty(pictureUrl))
@@ -602,7 +599,6 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
 
         return principal;
     }
-}
-
 
     #endregion JWT Helpers
+}
