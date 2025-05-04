@@ -575,7 +575,7 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
     private async Task<string> GenerateRefreshTokenAsync(User user)
     {
         user.RefreshToken = Guid.NewGuid().ToString();
-        user.RefreshTokenExpiry = DateTime.UtcNow.AddDays(1);
+        user.RefreshTokenExpiry = DateTime.UtcNow.AddDays(14);
         await context.SaveChangesAsync();
         return user.RefreshToken;
     }
@@ -594,7 +594,7 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
         var tokenHandler = new JwtSecurityTokenHandler();
         var principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out var securityToken);
         if (securityToken is not JwtSecurityToken jwtSecurityToken ||
-            !jwtSecurityToken.Header.Alg.Equals(SecurityAlgorithms.HmacSha256, StringComparison.InvariantCultureIgnoreCase))
+            !jwtSecurityToken.Header.Alg.Equals(SecurityAlgorithms.HmacSha512Signature, StringComparison.InvariantCultureIgnoreCase))
             throw new SecurityTokenException("Invalid token");
 
         return principal;
