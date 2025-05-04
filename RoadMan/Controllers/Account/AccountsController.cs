@@ -567,28 +567,10 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
             issuer: configuration["Jwt:Issuer"],
             audience: configuration["Jwt:Audience"],
             claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(configuration.GetValue<int>("Jwt:ExpiryInMinutes")),
+            expires: DateTime.UtcNow.AddMinutes(configuration.GetValue<int>("Jwt:DurationInMinutes")),
             signingCredentials: creds
         );
         Console.WriteLine($"Generated Token Claims: {string.Join(", ", claims.Select(c => $"{c.Type}: {c.Value}"))}");
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
-    }
-
-    private string GenerateJwtTokenEmail(string email)
-    {
-        var key = Encoding.UTF8.GetBytes(configuration["Jwt:Key"]!);
-        var claims = new[]
-        {
-            new Claim(ClaimTypes.Email, email),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
-        };
-
-        var token = new JwtSecurityToken(
-            claims: claims,
-            expires: DateTime.UtcNow.AddHours(1),
-            signingCredentials: new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256)
-        );
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }

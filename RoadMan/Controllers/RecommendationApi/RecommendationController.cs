@@ -455,7 +455,7 @@ namespace RoadMan.Controllers.RecommentationApi
         private async Task<IEnumerable<UserRecommendationJob>> SaveRecommendationJobsAsync(UserRecommendation userRecommendation, int count, CancellationToken cancellationToken)
         {
             var recommendationJobs = await context.JobResources.Where(c =>
-                    c.Job.TrackId == userRecommendation.TrackId && c.Level == userRecommendation.Level)
+                    c.Job.TrackId == userRecommendation.TrackId && c.Level == userRecommendation.Level) //TODO: filter by other criteria
                 .OrderBy(c => Guid.NewGuid().ToString())
                 .Take(count)
                 .ToListAsync(cancellationToken);
@@ -589,10 +589,10 @@ namespace RoadMan.Controllers.RecommentationApi
                             - User preferences: {userAnswersText}
                             - Track Resource: {trackResourcesText}
 
-                            Suggest the most suitable learning track based Resource and retrieve Ids in restricted JSON format just only json response as schema
+                            Suggest the most suitable learning track based Resource and retrieve Ids in JSON format just only json response
                             and Generate quiz {numberOfQuestions} questions related to the resource. Each question should have 4 answer options
                             and one of them is correct answer random:
-                            {jsonSchema}
+                            restricted reply for this without add it : {jsonSchema}
                             """
                             }
                         }
@@ -625,8 +625,8 @@ namespace RoadMan.Controllers.RecommentationApi
                                 - Key Name: {keyName}
 
                                 Generate quiz {numberOfQuestions} questions related to the track. Each question should have 4 answer options
-                                and one of them is correct answer random in restricted JSON format just only json response as schema:
-                                {jsonSchema}
+                                and one of them is correct answer random in JSON format just only json response:
+                                restricted reply for this without add it : {jsonSchema}
                                 """
                             }
                         }
