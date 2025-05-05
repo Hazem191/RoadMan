@@ -19,6 +19,9 @@ namespace RoadMan.Controllers
 
         // Get all answers
         [HttpGet]
+        [ProducesResponseType(typeof(UserQuestionnaireAnswerResponseDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<IEnumerable<UserQuestionnaireAnswerResponseDTO>>> GetUserQuestionnaireAnswers()
         {
             var answers = await _context.UserQuestionnaireAnswers

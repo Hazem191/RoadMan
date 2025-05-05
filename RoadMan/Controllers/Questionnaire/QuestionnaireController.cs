@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RoadMan.Dtos.Questionnaires;
+using RoadMan.Dtos.Recommendations.Response;
 using RoadMan.Models;
 using RoadMan.Models.Questionnaires;
 
@@ -17,6 +18,9 @@ public class QuestionnaireController : ControllerBase
     }
 
     [HttpGet]
+    [ProducesResponseType(typeof(QuestionnaireWithAnswersDTO), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IEnumerable<QuestionnaireWithAnswersDTO>>> GetQuestionnaires(int? pageNumber)
     {
         var questionnaires = await _context.Questionnaires
@@ -44,6 +48,9 @@ public class QuestionnaireController : ControllerBase
     }
 
     [HttpGet("{id}")]
+    [ProducesResponseType(typeof(QuestionnaireWithAnswersDTO), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<QuestionnaireWithAnswersDTO>> GetQuestionnaire(int id)
     {
         var questionnaire = await _context.Questionnaires

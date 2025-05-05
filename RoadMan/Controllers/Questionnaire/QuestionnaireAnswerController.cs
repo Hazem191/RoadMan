@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RoadMan.Dtos.Questionnaires;
+using RoadMan.Dtos.Recommendations.Response;
 using RoadMan.Models;
 using RoadMan.Models.Questionnaires;
 
@@ -17,6 +18,9 @@ public class QuestionnaireAnswerController : ControllerBase
     }
 
     [HttpGet]
+    [ProducesResponseType(typeof(QuestionnaireAnswerDTO), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IEnumerable<QuestionnaireAnswerDTO>>> GetAnswers()
     {
         return await _context.QuestionnaireAnswers

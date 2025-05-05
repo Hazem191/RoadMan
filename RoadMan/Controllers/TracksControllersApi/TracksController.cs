@@ -20,6 +20,9 @@ namespace RoadMan.Controllers.TracksControllersApi
         }
 
         [HttpGet]
+        [ProducesResponseType(typeof(TrackWithResourcesDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<IEnumerable<Track>>> GetTracks()
         {
             var tracks = await _context.Tracks
@@ -42,6 +45,9 @@ namespace RoadMan.Controllers.TracksControllersApi
         }
 
         [HttpGet("{id}")]
+        [ProducesResponseType(typeof(TrackWithResourcesDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<TrackWithResourcesDTO>> GetTrack(int id)
         {
             var track = await _context.Tracks

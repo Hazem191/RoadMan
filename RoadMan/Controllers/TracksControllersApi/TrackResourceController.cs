@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using RoadMan.Dtos.Questionnaires;
 using RoadMan.Dtos.TracksDtos;
 using RoadMan.Models;
 using RoadMan.Models.TracksModel;
@@ -20,6 +21,9 @@ namespace RoadMan.Controllers.TracksControllersApi
         }
 
         [HttpGet]
+        [ProducesResponseType(typeof(TrackResource), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<IEnumerable<TrackResource>>> GetTrackResources()
         {
             var resources = await _context.TrackResources
@@ -35,6 +39,9 @@ namespace RoadMan.Controllers.TracksControllersApi
         }
 
         [HttpGet("{id}")]
+        [ProducesResponseType(typeof(TrackResource), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<TrackResource>> GetTrackResource(int id)
         {
             var trackResource = await _context.TrackResources.Include(tr => tr.Track)

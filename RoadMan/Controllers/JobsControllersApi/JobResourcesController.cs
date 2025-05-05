@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RoadMan.Dtos.JobsDtos.JobResource;
+using RoadMan.Dtos.Recommendations.Response;
 using RoadMan.Models;
 using RoadMan.Models.JobsModel;
 
@@ -20,6 +21,9 @@ namespace RoadMan.Controllers.JobsControllersApi
         }
 
         [HttpGet]
+        [ProducesResponseType(typeof(JobResourceDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<IEnumerable<JobResourceDTO>>> GetJobResources()
         {
             var jobResources = await _context.JobResources
@@ -36,6 +40,9 @@ namespace RoadMan.Controllers.JobsControllersApi
         }
 
         [HttpGet("{id}")]
+        [ProducesResponseType(typeof(JobResourceDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<JobResourceDTO>> GetJobResource(int id)
         {
             var jobResource = await _context.JobResources.FindAsync(id);

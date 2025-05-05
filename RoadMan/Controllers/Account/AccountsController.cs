@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using RoadMan.Dtos.Account;
+using RoadMan.Dtos.Recommendations.Response;
 using RoadMan.Dtos.User;
 using RoadMan.Models;
 using System.IdentityModel.Tokens.Jwt;
@@ -18,12 +19,45 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
 {
     #region Regular Authentication
 
+    [Authorize]
+    [HttpGet ("GetUserInfomation")]
+    [ProducesResponseType(typeof(UserInfoDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> GetCurrentUser()
+    {
+        // الحصول على معرف المستخدم من الـ claim
+        // البحث عن المستخدم في قاعدة البيانات
+        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+        // البحث عن المستخدم في قاعدة البيانات
+        var user = await context.Users.FindAsync(userId);
+
+        if (user == null)
+            return BadRequest("User not found");
+
+        // تحويل User إلى UserDto يدويًا
+        var userDto = new UserInfoDto
+        {
+            UserID = user.UserID,
+            Name = user.Name,
+            Email = user.Email,
+            Photo = user.Photo,
+            DateOfBirth = user.DateOfBirth,
+        };
+
+        return Ok(userDto);
+    }
+
+
     [HttpPost("register")]
     [AllowAnonymous]
     public async Task<IActionResult> Register([FromBody] RegisterPostDto model)
     {
         try
         {
+            logger.LogInformation("{Context}:: Init : {@Params}", nameof(Register), model.Email);
+
             if (await context.Users.AnyAsync(u => u.Email == model.Email))
                 return BadRequest("Email already exists");
 
@@ -58,6 +92,8 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
         }
         catch (Exception ex)
         {
+            logger.LogError(ex, "{Context}:: Error", nameof(Register));
+
             return BadRequest(ex.Message);
         }
     }
@@ -99,7 +135,7 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
     {
         try
         {
-            logger.LogInformation("{Context}:: Init : {Params}", nameof(Login), model.Email);
+            logger.LogInformation("{Context}:: Init : {@Params}", nameof(Login), model.Email);
 
             var user = await context.Users.SingleOrDefaultAsync(u => u.Email == model.Email);
 
@@ -115,6 +151,8 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
         }
         catch (Exception ex)
         {
+            logger.LogError(ex, "{Context}:: Error", nameof(Login));
+
             return BadRequest(ex.Message);
         }
     }
@@ -125,6 +163,8 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
     {
         try
         {
+            logger.LogInformation("{Context}::  ", nameof(Signout));
+
             var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
             var user = await context.Users.FindAsync(userId);
 
@@ -141,6 +181,8 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
         }
         catch (Exception ex)
         {
+            logger.LogError(ex, "{Context}:: Error", nameof(Signout));
+
             return BadRequest(ex.Message);
         }
     }
@@ -151,6 +193,8 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
     {
         try
         {
+            logger.LogInformation("{Context}:: Init : {@Params}", nameof(UpdateProfile), model);
+
             var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (string.IsNullOrEmpty(userIdClaim))
             {
@@ -177,6 +221,8 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
         }
         catch (Exception ex)
         {
+            logger.LogError(ex, "{Context}:: Error", nameof(UpdateProfile));
+
             return BadRequest(ex.Message);
         }
     }
@@ -187,6 +233,8 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
     {
         try
         {
+            logger.LogInformation("{Context}:: Init : {@Params}", nameof(RefreshToken), model);
+
             var principal = GetPrincipalFromExpiredToken(model.AccessToken);
             var userId = int.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -201,6 +249,8 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
         }
         catch (Exception ex)
         {
+            logger.LogError(ex, "{Context}:: Error", nameof(RefreshToken));
+
             return BadRequest(ex.Message);
         }
     }
@@ -211,6 +261,8 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
     {
         try
         {
+            logger.LogInformation("{Context}:: Init : {@Params}", nameof(ChangePassword), model);
+
             var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (string.IsNullOrEmpty(userIdClaim))
             {
@@ -240,6 +292,8 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
         }
         catch (Exception ex)
         {
+            logger.LogError(ex, "{Context}:: Error", nameof(ChangePassword));
+
             Console.WriteLine($"Error: {ex.Message}");
             return BadRequest("An error occurred while changing the password.");
         }
@@ -251,6 +305,8 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
     {
         try
         {
+            logger.LogInformation("{Context}:: Init : {@Params}", nameof(ForgotPassword), model);
+
             var user = await context.Users.SingleOrDefaultAsync(u => u.Email == model.Email);
             if (user == null)
                 return BadRequest("User not found");
@@ -281,6 +337,8 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
         }
         catch (Exception ex)
         {
+            logger.LogError(ex, "{Context}:: Error", nameof(ForgotPassword));
+
             return BadRequest(ex.Message);
         }
     }
@@ -331,6 +389,8 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
     {
         try
         {
+            logger.LogInformation("{Context}:: Init : {@Params}", nameof(GoogleLogin), request);
+
             // 1. Validate token using JwtSecurityTokenHandler
             var handler = new JwtSecurityTokenHandler();
             var jwtToken = handler.ReadToken(request.Token) as JwtSecurityToken; ;
@@ -419,6 +479,8 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
         }
         catch (SecurityTokenException ex)
         {
+            logger.LogError(ex, "{Context}:: Error", nameof(GoogleLogin));
+
             return Unauthorized(new
             {
                 Error = "invalid_token",
@@ -440,7 +502,7 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
             });
         }
     }
-
+    #region GoogleHeplerMethods
     private string GetBestAvailableName(string name, string givenName, string familyName, string email)
     {
         if (!string.IsNullOrEmpty(name) && name.Trim() != "")
@@ -539,8 +601,9 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
             Details = error
         });
     }
+    #endregion GoogleHeplerMethods
 
-    #endregion Google Authentication
+    #endregion Google Authentication 
 
     #region JWT Helpers
 

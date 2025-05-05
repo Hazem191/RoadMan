@@ -5,6 +5,7 @@ using RoadMan.Dtos.JobsDtos.Job;
 using RoadMan.Dtos.JobsDtos.JobResource;
 using RoadMan.Models;
 using RoadMan.Models.JobsModel;
+using RoadMan.Models.TracksModel;
 
 namespace RoadMan.Controllers.JobsControllersApi
 {
@@ -21,6 +22,9 @@ namespace RoadMan.Controllers.JobsControllersApi
         }
 
         [HttpGet]
+        [ProducesResponseType(typeof(JobDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<IEnumerable<JobDTO>>> GetAllJobs()
         {
             var jobs = await _context.Jobs
@@ -48,6 +52,9 @@ namespace RoadMan.Controllers.JobsControllersApi
         }
 
         [HttpGet("{id}")]
+        [ProducesResponseType(typeof(JobDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<JobDTO>> GetJobById(int id)
         {
             var job = await _context.Jobs

@@ -37,7 +37,7 @@ public class AdminAuthController : ControllerBase
     private string GenerateJwtToken(Admin admin)
     {
         var tokenHandler = new JwtSecurityTokenHandler();
-        var key = Encoding.UTF8.GetBytes(_config["Jwt:Key"]);  // تأكد إن المفتاح صحيح
+        var key = Encoding.UTF8.GetBytes(_config["Jwt:Key"]!);  // تأكد إن المفتاح صحيح
 
         var tokenDescriptor = new SecurityTokenDescriptor
         {

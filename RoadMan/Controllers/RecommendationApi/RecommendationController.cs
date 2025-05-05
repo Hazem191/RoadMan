@@ -91,6 +91,8 @@ namespace RoadMan.Controllers.RecommentationApi
         {
             try
             {
+                logger.LogInformation("{Context}", nameof(GetRecommendation));
+
                 var user = await GetUserAsync();
 
                 var userRecommendation = await GetUserRecommendationAsync(user.UserID, cancellationToken);
@@ -107,9 +109,63 @@ namespace RoadMan.Controllers.RecommentationApi
             }
             catch (Exception ex)
             {
+                logger.LogError(ex, "{Context}:: Error", nameof(GetRecommendation));
+
                 return BadRequest(new ProblemDetails
                 {
                     Title = "Error retrieving recommendation",
+                    Detail = ex.Message
+                });
+            }
+        }
+
+        [Authorize]
+        [HttpGet("learning-path")]
+        [ProducesResponseType(typeof(LearningPathResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetLearningPath(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                logger.LogInformation("{Context}", nameof(GetLearningPath));
+
+                var user = await GetUserAsync();
+                var userRecommendation = await GetUserRecommendationAsync(user.UserID, cancellationToken);
+
+                var learningPath = userRecommendation.UserRecommendationResources
+                    .Select((item, index) => new LearningPathItemDto
+                    {
+                        LevelNumber = index + 1,
+                        Id = item.Id,
+                        ProgressStatus = item.ProgressStatus,
+                        TrackResourceId = item.TrackResource?.TrackResourceId,
+                        Url = item.TrackResource?.Url,
+                        Title = item.TrackResource?.Title,
+                        Level = item.TrackResource?.Level,
+                        Language = item.TrackResource?.Language,
+                        TypeOfContent = item.TrackResource?.TypeOfContent,
+                        EstimatedDuration = item.TrackResource?.EstimatedDuration,
+                        Lessons = item.TrackResource?.Lessons.Select((lesson, idx) => new LessonDto
+                        {
+                            LessonNumber = idx + 1,
+                            Id = lesson.Id,
+                            Title = lesson.Title,
+                            Url = lesson.Url,
+                            EstimatedDuration = lesson.EstimatedDuration
+                        }).ToList() ?? new List<LessonDto>(),
+                        Quiz = MapQuizeResponse(item.Quizzes.FirstOrDefault()!)
+                    }).ToList();
+
+                return Ok(new LearningPathResponseDto { LearningPath = learningPath });
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "{Context}:: Error", nameof(GetLearningPath));
+
+                return BadRequest(new ProblemDetails
+                {
+                    Title = "Error retrieving learning path",
                     Detail = ex.Message
                 });
             }
@@ -125,6 +181,8 @@ namespace RoadMan.Controllers.RecommentationApi
         {
             try
             {
+                logger.LogInformation("{Context} ", nameof(GetQuiz));
+
                 var user = await GetUserAsync();
 
                 var userRecommendation = await GetUserRecommendationAsync(user.UserID, cancellationToken);
@@ -137,13 +195,14 @@ namespace RoadMan.Controllers.RecommentationApi
             }
             catch (Exception ex)
             {
+                logger.LogError(ex, "{Context}:: Error", nameof(GetQuiz));
+
                 return BadRequest(ex.Message);
             }
         }
 
         [Authorize]
         [HttpGet("Jobs")]
-        //[ProducesResponseType(typeof(), 200)]
         [ProducesResponseType(typeof(List<JobResponseDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -151,6 +210,8 @@ namespace RoadMan.Controllers.RecommentationApi
         {
             try
             {
+                logger.LogInformation("{Context}:: ", nameof(GetJobs));
+
                 var user = await GetUserAsync();
 
                 var userRecommendation = await GetUserRecommendationAsync(user.UserID, cancellationToken);
@@ -163,6 +224,8 @@ namespace RoadMan.Controllers.RecommentationApi
             }
             catch (Exception ex)
             {
+                logger.LogError(ex, "{Context} Error", nameof(GetJobs));
+
                 return BadRequest(ex.Message);
             }
         }
@@ -173,6 +236,8 @@ namespace RoadMan.Controllers.RecommentationApi
         {
             try
             {
+                logger.LogInformation("{Context}:: ", nameof(UpdateProgress));
+
                 var user = await GetUserAsync();
 
                 var userRecommendationResource = await context.UserRecommendationResources
@@ -192,6 +257,8 @@ namespace RoadMan.Controllers.RecommentationApi
             }
             catch (Exception ex)
             {
+                logger.LogError(ex, "{Context} Error", nameof(UpdateProgress));
+
                 return BadRequest(ex.Message);
             }
         }

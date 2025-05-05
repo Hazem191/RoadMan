@@ -1,8 +1,10 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using RoadMan.Dtos.NotificationDtos;
 using RoadMan.Models;
 using System.Security.Claims;
+using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
 namespace RoadMan.Controllers.NotificationApi
 {
@@ -11,27 +13,64 @@ namespace RoadMan.Controllers.NotificationApi
     public class NotificationsController(ApplicationDbContext context) : Controller
     {
         [Authorize]
-        [HttpGet]
-        public async Task<IActionResult> GetNotifications([FromQuery] int pageNumber = 1, CancellationToken cancellationToken = default)
+        [HttpGet("notifications")]
+        [ProducesResponseType(typeof(IEnumerable<NotificationDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetNotifications([FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 10, CancellationToken cancellationToken = default)
         {
+
+            // التحقق من صحة المدخلات
+            if (pageNumber < 1) pageNumber = 1;
+            if (pageSize < 1) pageSize = 10;
+
+            if (pageNumber < 1)
+            {
+                return BadRequest(new ProblemDetails
+                {
+                    Title = "Invalid page number",
+                    Detail = "Page number must be greater than 0",
+                    Status = StatusCodes.Status400BadRequest
+                });
+            }
+
             var user = await GetUserAsync();
 
-            var notifications = await context.UserNotifications
+            var query = context.UserNotifications
                 .Where(c => c.UserId == user.UserID)
-                .OrderByDescending(c => c.CreationDate)
-                .Skip(Math.Max(pageNumber - 1, 0) * 10)
-                .Take(10)
+                .OrderByDescending(c => c.CreationDate);
+
+            var totalCount = await query.CountAsync(cancellationToken);
+            var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+
+            if (pageNumber > totalPages && totalPages > 0)
+            {
+                pageNumber = totalPages;
+            }
+
+            // احصل على البيانات بعد التقسيم إلى صفحات
+            var notifications = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .Select(item => new NotificationDto
+                {
+                    Id = item.Id,
+                    Text = item.Text,
+                    CreationDate = item.CreationDate,
+                    Read = item.Read
+                })
                 .ToListAsync(cancellationToken);
 
-            var result = notifications.Select(item => new
+            var response = notifications.Select(item => new
             {
-                item.Id,
-                item.Text,
-                item.CreationDate,
-                item.Read
+                TotalCount = totalCount,
+                TotalPages = totalPages,
+                CurrentPage = pageNumber,
+                PageSize = pageSize,
+                Data = notifications
             });
 
-            return Ok(result);
+            return Ok(response);
         }
 
         [Authorize]

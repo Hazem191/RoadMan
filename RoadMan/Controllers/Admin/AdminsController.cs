@@ -23,6 +23,7 @@ public class AdminController : ControllerBase
     }
 
     [HttpGet]
+
     public async Task<ActionResult<IEnumerable<Admin>>> GetAdmins()
     {
         var admins = await _context.Admins.ToListAsync();
