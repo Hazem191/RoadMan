@@ -731,12 +731,12 @@ namespace RoadMan.Controllers.RecommentationApi
 
             logger.LogInformation("{Context}:: response: {@Params}", nameof(CallGeminiAPIAsync), response);
 
-            if (!response.IsSuccessStatusCode)
-                throw new Exception("Error in GET Request");
-
             var responseText = await response.Content.ReadAsStringAsync();
 
             logger.LogInformation("{Context}:: responseText: {@Params}", nameof(CallGeminiAPIAsync), responseText);
+
+            if (!response.IsSuccessStatusCode)
+                throw new Exception($"Error in GET Request:: {responseText}");
 
             JObject responseObject = JObject.Parse(responseText);
 
