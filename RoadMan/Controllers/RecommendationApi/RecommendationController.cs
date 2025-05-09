@@ -59,9 +59,10 @@ namespace RoadMan.Controllers.RecommentationApi
 
                     var result = MapRecommendationResponse(userRecommendation, recommendationQuiz, userRecommendationJobs);
 
-                    return Ok(result);
+                    return Ok("{\r\n  \"status\": true,\r\n  \"message\": \"The recommendation path was created based on your answers successfully.\"\r\n} ");
                 }
-                else
+              
+                else 
                 {
                     var recommendation = new RecommendationDto { UserLevel = questionTypes.Level.ToString(), Resources = [] };
 
@@ -71,14 +72,14 @@ namespace RoadMan.Controllers.RecommentationApi
 
                     var result = MapJobsResponse(userRecommendationJobs);
 
-                    return Ok(result);
+                    return Ok("{\r\n  \"status\": true,\r\n  \"message\": \"The recommendation job was created based on your answers successfully.\"\r\n}");
                 }
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "{Context}:: Error", nameof(AddRecommendation));
 
-                return BadRequest(ex.Message);
+                return BadRequest(ex.Message+"\r\n" +"{\r\n  \"status\": false,\r\n  \"message\": \"Failed to create the recommendation based on your answers.\"\r\n}");
             }
         }
 
