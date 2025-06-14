@@ -305,6 +305,9 @@ namespace RoadMan.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("IsCompleted")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -551,6 +554,30 @@ namespace RoadMan.Migrations
                     b.HasIndex("TrackResourceId");
 
                     b.ToTable("TrackResourceLessons");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.TracksModel.UserLessonProgress", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsCompleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("LessonId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LessonId");
+
+                    b.ToTable("UserLessonProgress");
                 });
 
             modelBuilder.Entity("User", b =>
@@ -816,6 +843,17 @@ namespace RoadMan.Migrations
                         .IsRequired();
 
                     b.Navigation("TrackResource");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.TracksModel.UserLessonProgress", b =>
+                {
+                    b.HasOne("RoadMan.Models.TracksModel.TrackResourceLesson", "Lesson")
+                        .WithMany()
+                        .HasForeignKey("LessonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Lesson");
                 });
 
             modelBuilder.Entity("RoadMan.Models.JobsModel.Job", b =>

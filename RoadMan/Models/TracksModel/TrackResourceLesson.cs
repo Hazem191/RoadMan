@@ -21,4 +21,6 @@ namespace RoadMan.Models.TracksModel
 
         public virtual TrackResource TrackResource { get; set; } = null!;
     }
+
+ 
 }

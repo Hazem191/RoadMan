@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using Mailjet.Client.Resources;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json;
@@ -231,9 +232,79 @@ namespace RoadMan.Controllers.RecommentationApi
             }
         }
 
+
+
+        #region Calculate Progress
+
+
+        [HttpPost("lessons/{lessonId}/complete")]
+        public IActionResult CompleteLesson(int lessonId)
+        {
+            var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+            // 1. سجل إن الدرس اتكمّل
+            var existing = context.UserLessonProgress
+                .FirstOrDefault(p => p.UserId == userId && p.LessonId == lessonId);
+
+            if (existing == null)
+            {
+                context.UserLessonProgress.Add(new UserLessonProgress
+                {
+                    UserId = userId,
+                    LessonId = lessonId,
+                    IsCompleted = true
+                });
+            }
+            else
+            {
+                existing.IsCompleted = true;
+            }
+
+            context.SaveChanges();
+
+            // 2. هنا تحسب ProgressStatus من جديد
+            var userRecommendationResources = context.UserRecommendationResources
+                .Include(r => r.TrackResource).ThenInclude(tr => tr.Lessons)
+                .Where(r => r.UserRecommendation.UserId == userId)
+                .ToList();
+
+            var userLessonProgress = context.UserLessonProgress
+                .Where(p => p.UserId == userId && p.IsCompleted)
+                .ToList();
+
+            foreach (var recommendationResource in userRecommendationResources)
+            {
+                var totalLessons = recommendationResource.TrackResource.Lessons.Count;
+                var completedLessons = recommendationResource.TrackResource.Lessons
+                    .Count(lesson => userLessonProgress.Any(p => p.LessonId == lesson.Id));
+
+                recommendationResource.ProgressStatus = totalLessons > 0
+                    ? (int)Math.Round((double)completedLessons / totalLessons * 100)
+                    : 0;
+            }
+
+            context.SaveChanges();
+
+            return Ok(new { message = "Lesson marked as completed and progress updated." });
+        }
+
+
+
+        [HttpPost("complete/{quizId}")]
+        public async Task<IActionResult> CompleteQuiz(int quizId)
+        {
+            var quiz = await context.Quizzes.FindAsync(quizId);
+            if (quiz == null)
+                return NotFound("Quiz not found.");
+
+            quiz.IsCompleted = true;
+
+            await context.SaveChangesAsync();
+            return Ok("Quiz marked as completed.");
+        }
         [Authorize]
         [HttpPut("Update-Progress/{id:int}")]
-        public async Task<IActionResult> UpdateProgress([FromRoute] int id, [FromQuery] int progress, CancellationToken cancellationToken = default)
+        public async Task<IActionResult> UpdateProgress([FromRoute] int id,  CancellationToken cancellationToken = default)
         {
             try
             {
@@ -242,7 +313,9 @@ namespace RoadMan.Controllers.RecommentationApi
                 var user = await GetUserAsync();
 
                 var userRecommendationResource = await context.UserRecommendationResources
-                            .Include(urr => urr.UserRecommendation) // Make sure to include related data
+                           .Include(urr => urr.UserRecommendation)
+                            .Include(urr => urr.TrackResource)
+                                .ThenInclude(tr => tr.Lessons)
                             .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
                 ArgumentNullException.ThrowIfNull(userRecommendationResource);
@@ -250,6 +323,19 @@ namespace RoadMan.Controllers.RecommentationApi
                 if (userRecommendationResource.UserRecommendation.UserId != user.UserID)
                     throw new Exception("Unathorized User");
 
+                // Get all lesson IDs for this TrackResource
+                var lessonIds = userRecommendationResource.TrackResource.Lessons.Select(l => l.Id).ToList();
+
+                // Get count of completed lessons for this user
+                var completedLessonsCount = await context.UserLessonProgress
+                    .Where(p => p.UserId == user.UserID && lessonIds.Contains(p.LessonId) && p.IsCompleted)
+                    .CountAsync(cancellationToken);
+
+                var totalLessons = lessonIds.Count;
+
+                var progress = totalLessons > 0
+                    ? (int)Math.Round((double)completedLessonsCount / totalLessons * 100)
+                    : 0;
                 userRecommendationResource.ProgressStatus = progress;
 
                 await context.SaveChangesAsync(cancellationToken);
@@ -263,6 +349,69 @@ namespace RoadMan.Controllers.RecommentationApi
                 return BadRequest(ex.Message);
             }
         }
+
+        [Authorize]
+        [HttpGet("LearningPath/ProgressSummary")]
+        public IActionResult GetUserProgressSummary()
+        {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized();
+
+            var userRecommendationResources = context.UserRecommendationResources
+                .Include(ur => ur.UserRecommendation)
+                .Include(ur => ur.Quizzes)
+                .Include(ur => ur.TrackResource)
+                    .ThenInclude(tr => tr.Lessons)
+                .Where(ur => ur.UserRecommendation.UserId.ToString() == userId)
+                .ToList();
+
+            var userLessonProgress = context.UserLessonProgress
+                .Where(p => p.UserId.ToString() == userId)
+                .ToList();
+
+            var completedLessons=0;
+            foreach (var resource in userRecommendationResources)
+            {
+                var totalLessons = resource.TrackResource.Lessons.Count;
+                if (totalLessons == 0)
+                {
+                    resource.ProgressStatus = 0;
+                    continue;
+                }
+
+                completedLessons += resource.TrackResource.Lessons
+                    .Count(lesson => userLessonProgress.Any(p => p.LessonId == lesson.Id && p.IsCompleted));
+
+                resource.ProgressStatus = (int)Math.Round((double)completedLessons / totalLessons * 100);
+            }
+
+            int totalLevels = userRecommendationResources.Count;
+            int completedLevels = userRecommendationResources.Count(r => r.ProgressStatus == 100);
+
+            int totalQuizzes = userRecommendationResources.Sum(r => r.Quizzes.Count);
+            int completedQuizzes = userRecommendationResources
+                .SelectMany(r => r.Quizzes)
+                .Count(q => q.IsCompleted);
+
+            int totalProgress = totalLevels > 0
+                ? (int)Math.Round(userRecommendationResources.Average(r => r.ProgressStatus ?? 0))
+                : 0;
+
+            return Ok(new
+            {
+                totalLevels,
+                completedLevels,
+                totalQuizzes,
+                completedLessons,
+                completedQuizzes,
+                totalProgress
+            });
+        }
+
+
+        #endregion Calculate Progress
 
         #region Private Methods
 
@@ -586,6 +735,7 @@ namespace RoadMan.Controllers.RecommentationApi
                 Id = quiz.Id,
                 Title = quiz.Title,
                 CreatedAt = quiz.CreatedAt,
+                IsCompleted = quiz.IsCompleted,
                 Questions = quiz.Questions.Select(q => new QuestionDto
                 {
                     Id = q.Id,

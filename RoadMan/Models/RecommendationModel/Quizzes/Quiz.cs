@@ -14,6 +14,9 @@ namespace RoadMan.Models.RecommendationModel.Quizzes
         public string Title { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+        public bool IsCompleted { get; set; } = false;
+
+
         public virtual UserRecommendation UserRecommendation { get; set; } = null!;
 
         public virtual UserRecommendationResource? UserRecommendationResource { get; set; }
