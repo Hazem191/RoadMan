@@ -217,6 +217,9 @@ namespace RoadMan.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("LastPage")
+                        .HasColumnType("bit");
+
                     b.Property<int>("PageNumber")
                         .HasColumnType("int");
 

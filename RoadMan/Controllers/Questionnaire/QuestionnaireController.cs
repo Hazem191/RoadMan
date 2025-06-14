@@ -34,6 +34,7 @@ public class QuestionnaireController : ControllerBase
                 Text = q.Text,
                 PageNumber = q.PageNumber,
                 SortOrder = q.SortOrder,
+                LastPage = q.LastPage,
                 QuestionForm = q.QuestionForm.ToString(),
                 Answers = q.QuestionnaireAnswers.Select(a => new QuestionnaireAnswerGetDTO
                 {
@@ -69,6 +70,7 @@ public class QuestionnaireController : ControllerBase
             Text = questionnaire.Text,
             PageNumber = questionnaire.PageNumber,
             SortOrder = questionnaire.SortOrder,
+            LastPage =questionnaire.LastPage,
             QuestionForm = questionnaire.QuestionForm.ToString(),
             Answers = questionnaire.QuestionnaireAnswers.Select(a => new QuestionnaireAnswerGetDTO
             {

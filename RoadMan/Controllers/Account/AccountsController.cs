@@ -1,4 +1,5 @@
 ﻿using Mailjet.Client;
+using Mailjet.Client.Resources;
 using Mailjet.Client.TransactionalEmails;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -604,6 +605,59 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
     #endregion GoogleHeplerMethods
 
     #endregion Google Authentication 
+
+    #region check-questionnaire-answered
+    [Authorize]
+    [HttpGet("check-questionnaire-answered")]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> IsUserAnswerQuestionnaire(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            logger.LogInformation("{Context}", nameof(IsUserAnswerQuestionnaire));
+
+            var user = await GetUserAsync();
+
+            // التحقق من وجود أي إجابات للمستخدم في جدول UserQuestionnaireAnswers
+            var hasAnswered = await context.UserQuestionnaireAnswers
+                .Where(a => a.UserId == user.UserID)
+                .AnyAsync(cancellationToken);
+
+            return Ok(new
+            {
+                status = true,
+                message = "Successfully checked if user answered questionnaire",
+                data = new { hasAnswered }
+            });
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "{Context}:: Error", nameof(IsUserAnswerQuestionnaire));
+
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Error checking questionnaire status",
+                Detail = ex.Message
+            });
+        }
+    }
+
+
+    private async Task<User> GetUserAsync()
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userIdClaim))
+            throw new Exception("User ID claim is missing.");
+
+        if (!int.TryParse(userIdClaim, out var userId))
+            throw new Exception("Invalid User ID.");
+
+        var user = await context.Users.FindAsync(userId);
+
+        return user ?? throw new Exception("User not found.");
+    }
+    #endregion check-questionnaire-answered
 
     #region JWT Helpers
 

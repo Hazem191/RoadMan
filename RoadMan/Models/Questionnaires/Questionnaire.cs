@@ -14,6 +14,7 @@ namespace RoadMan.Models.Questionnaires
 
         public int SortOrder { get; set; }
         public int PageNumber { get; set; }
+        public bool LastPage { get; set; }
         public QuestionForm QuestionForm { get; set; }
 
         public virtual ICollection<QuestionnaireAnswer> QuestionnaireAnswers { get; set; } = [];
