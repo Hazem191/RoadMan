@@ -294,7 +294,7 @@ namespace RoadMan.Controllers.RecommentationApi
 
 
 
-        [HttpPost("complete/{quizId}")]
+        [HttpPost("complete/{quizId}/quiz")]
         public async Task<IActionResult> CompleteQuiz(int quizId)
         {
             var quiz = await context.Quizzes.FindAsync(quizId);
