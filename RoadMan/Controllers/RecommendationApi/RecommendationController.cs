@@ -15,6 +15,7 @@ using RoadMan.Models.RecommendationModel.Quizzes;
 using RoadMan.Models.TracksModel;
 using System.Security.Claims;
 using System.Text;
+using static OpenAI.GPT3.ObjectModels.SharedModels.IOpenAiModels;
 
 namespace RoadMan.Controllers.RecommentationApi
 {
@@ -199,7 +200,7 @@ namespace RoadMan.Controllers.RecommentationApi
             {
                 logger.LogError(ex, "{Context}:: Error", nameof(GetQuiz));
 
-                return BadRequest(ex.Message);
+                return Ok(ex.Message);
             }
         }
 
@@ -232,6 +233,9 @@ namespace RoadMan.Controllers.RecommentationApi
             }
         }
 
+      
+
+       
 
 
         #region Calculate Progress
@@ -370,11 +374,11 @@ namespace RoadMan.Controllers.RecommentationApi
             var userLessonProgress = context.UserLessonProgress
                 .Where(p => p.UserId.ToString() == userId)
                 .ToList();
-
-            var completedLessons=0;
+            int totalLessons = 0;
+            var completedLessons =0;
             foreach (var resource in userRecommendationResources)
             {
-                var totalLessons = resource.TrackResource.Lessons.Count;
+                totalLessons += resource.TrackResource.Lessons.Count;
                 if (totalLessons == 0)
                 {
                     resource.ProgressStatus = 0;
@@ -402,9 +406,10 @@ namespace RoadMan.Controllers.RecommentationApi
             return Ok(new
             {
                 totalLevels,
-                completedLevels,
-                totalQuizzes,
+                completedLevels,   
+                totalLessons,
                 completedLessons,
+                totalQuizzes,
                 completedQuizzes,
                 totalProgress
             });
