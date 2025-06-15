@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using RoadMan.Controllers.RecommentationApi;
 using RoadMan.Dtos.NotificationDtos;
 using RoadMan.Models;
 using System.Security.Claims;
@@ -10,7 +11,7 @@ namespace RoadMan.Controllers.NotificationApi
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class NotificationsController(ApplicationDbContext context) : Controller
+    public class NotificationsController(ApplicationDbContext context, ILogger<NotificationsController> logger) : ControllerBase
     {
         [Authorize]
         [HttpGet("notifications")]
@@ -73,6 +74,47 @@ namespace RoadMan.Controllers.NotificationApi
             return Ok(response);
         }
 
+
+        [Authorize]
+        [HttpGet("All-Notifications")]
+        [ProducesResponseType(typeof(IEnumerable<NotificationDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetAllNotifications(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                logger.LogInformation("{Context}", nameof(GetAllNotifications));
+
+                var user = await GetUserAsync();
+
+                var query = context.UserNotifications
+                    .Where(c => c.UserId == user.UserID)
+                    .OrderByDescending(c => c.CreationDate);
+
+                var response = await query
+                      .Select(item => new NotificationDto
+                      {
+                          Id = item.Id,
+                          Text = item.Text,
+                          CreationDate = item.CreationDate,
+                          Read = item.Read
+                      })
+                    .ToListAsync(cancellationToken);
+
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "{Context}:: Error", nameof(GetAllNotifications));
+
+                return Ok(ex.Message);
+            }
+           
+        }
+
+
         [Authorize]
         [HttpPut("{id:int}")]
         public async Task<IActionResult> ReadNotification([FromRoute] int id, CancellationToken cancellationToken = default)
@@ -92,7 +134,7 @@ namespace RoadMan.Controllers.NotificationApi
 
                 await context.SaveChangesAsync(cancellationToken);
 
-                return Ok();
+                return Ok("Notification was marked as read successfully");
             }
             catch (Exception ex)
             {

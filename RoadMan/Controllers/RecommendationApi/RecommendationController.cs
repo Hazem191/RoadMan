@@ -233,9 +233,52 @@ namespace RoadMan.Controllers.RecommentationApi
             }
         }
 
-      
 
-       
+        [HttpGet("RecentJobs")]
+        public async Task<IActionResult> GetRecentJobs(CancellationToken cancellationToken)
+        {
+            var user = await GetUserAsync();
+            var userId = user.UserID;
+
+            var trackId = await context.UserRecommendations
+                .Where(r => r.UserId == userId)
+                .OrderByDescending(r => r.Id)
+                .Select(r => r.TrackId)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if ( trackId == 0)
+                return NotFound("No track found for the current user.");
+
+            var jobResources = await context.JobResources
+                .Include(jr => jr.Job)
+                .Where(jr => jr.Job.TrackId == trackId)
+                .ToListAsync(cancellationToken);
+
+            var jobs = jobResources.Select(item => new JobResponseDto
+            {
+                Id = item.JobResourceId,
+                JobId = item.JobId,
+                Title = item.Job?.Title,
+                Description = item.Job?.Description,
+                Requirements = item.Job?.Requirements,
+                Salary = item.Salary,
+                Url = item.Url,
+                Level = item.Level,
+                Location = item.Location,
+                WorkModel = item.WorkModel,
+                JobType = item.JobType,
+                JobDetails = item.JobDetails,
+                JobResponsibilities = item.JobResponsibilities,
+                Company = item.Company
+            }).ToList();
+
+            return Ok(new
+            {
+                status = true,
+                message = "Jobs fetched successfully.",
+                data = jobs
+            });
+        }
 
 
         #region Calculate Progress
@@ -294,7 +337,7 @@ namespace RoadMan.Controllers.RecommentationApi
 
 
 
-        [HttpPost("complete/{quizId}/quiz")]
+        [HttpPost("Quiz/{quizId}/Complete")]
         public async Task<IActionResult> CompleteQuiz(int quizId)
         {
             var quiz = await context.Quizzes.FindAsync(quizId);
