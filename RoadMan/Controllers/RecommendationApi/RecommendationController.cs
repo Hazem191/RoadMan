@@ -907,7 +907,7 @@ namespace RoadMan.Controllers.RecommentationApi
                             - User preferences: {userAnswersText}
                             - Track Resource: {trackResourcesText}
 
-                            Suggest the most suitable learning track based Resource and retrieve Ids in JSON format just only json response
+                            Suggest the most suitable learning track based Resource at least three courses and retrieve Ids in JSON format just only json response
                             and Generate quiz {numberOfQuestions} questions related to the resource. Each question should have 4 answer options
                             and one of them is correct answer random:
                             restricted reply for this without add it : {jsonSchema}
