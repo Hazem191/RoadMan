@@ -233,57 +233,73 @@ namespace RoadMan.Controllers.RecommentationApi
             }
         }
 
-
+        [Authorize]
+        [ProducesResponseType(typeof(List<JobResponseDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [HttpGet("RecentJobs")]
         public async Task<IActionResult> GetRecentJobs(CancellationToken cancellationToken)
         {
-            var user = await GetUserAsync();
-            var userId = user.UserID;
-
-            var trackId = await context.UserRecommendations
-                .Where(r => r.UserId == userId)
-                .OrderByDescending(r => r.Id)
-                .Select(r => r.TrackId)
-                .FirstOrDefaultAsync(cancellationToken);
-
-            if ( trackId == 0)
-                return NotFound("No track found for the current user.");
-
-            var jobResources = await context.JobResources
-                .Include(jr => jr.Job)
-                .Where(jr => jr.Job.TrackId == trackId)
-                .ToListAsync(cancellationToken);
-
-            var jobs = jobResources.Select(item => new JobResponseDto
+            try
             {
-                Id = item.JobResourceId,
-                JobId = item.JobId,
-                Title = item.Job?.Title,
-                Description = item.Job?.Description,
-                Requirements = item.Job?.Requirements,
-                Salary = item.Salary,
-                Url = item.Url,
-                Level = item.Level,
-                Location = item.Location,
-                WorkModel = item.WorkModel,
-                JobType = item.JobType,
-                JobDetails = item.JobDetails,
-                JobResponsibilities = item.JobResponsibilities,
-                Company = item.Company
-            }).ToList();
+                logger.LogInformation("{Context}:: ", nameof(GetRecentJobs));
 
-            return Ok(new
+                var user = await GetUserAsync();
+                var userId = user.UserID;
+
+                var trackId = await context.UserRecommendations
+                    .Where(r => r.UserId == userId)
+                    .OrderByDescending(r => r.Id)
+                    .Select(r => r.TrackId)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (trackId == 0)
+                    return NotFound("No track found for the current user.");
+
+                var jobResources = await context.JobResources
+                    .Include(jr => jr.Job)
+                    .Where(jr => jr.Job.TrackId == trackId)
+                    .ToListAsync(cancellationToken);
+
+                var jobs = jobResources.Select(item => new JobResponseDto
+                {
+                    Id = item.JobResourceId,
+                    JobId = item.JobId,
+                    Title = item.Job?.Title,
+                    Description = item.Job?.Description,
+                    Requirements = item.Job?.Requirements,
+                    Salary = item.Salary,
+                    Url = item.Url,
+                    Level = item.Level,
+                    Location = item.Location,
+                    WorkModel = item.WorkModel,
+                    JobType = item.JobType,
+                    JobDetails = item.JobDetails,
+                    JobResponsibilities = item.JobResponsibilities,
+                    Company = item.Company
+                }).ToList();
+
+                return Ok(new
+                {
+                    status = true,
+                    message = "Jobs fetched successfully.",
+                    data = jobs
+                });
+
+
+            }
+            catch (Exception ex)
             {
-                status = true,
-                message = "Jobs fetched successfully.",
-                data = jobs
-            });
+                logger.LogError(ex, "{Context} Error", nameof(GetRecentJobs));
+
+                return BadRequest(ex.Message);
+            }
         }
 
 
         #region Calculate Progress
 
-
+        [Authorize]
         [HttpPost("lessons/{lessonId}/complete")]
         public IActionResult CompleteLesson(int lessonId)
         {
@@ -336,20 +352,31 @@ namespace RoadMan.Controllers.RecommentationApi
         }
 
 
-
+        [Authorize]
         [HttpPost("Quiz/{quizId}/Complete")]
-        public async Task<IActionResult> CompleteQuiz(int quizId)
+        public async Task<IActionResult> CompleteQuiz([FromRoute] int quizId, [FromQuery] int answeredCount)
         {
-            var quiz = await context.Quizzes.FindAsync(quizId);
+            var quiz = await context.Quizzes
+                .Include(q => q.Questions)
+                .FirstOrDefaultAsync(q => q.Id == quizId);
+
             if (quiz == null)
                 return NotFound("Quiz not found.");
 
-            quiz.IsCompleted = true;
+            int totalQuestions = quiz.Questions.Count;
 
-            await context.SaveChangesAsync();
-            return Ok("Quiz marked as completed.");
+            if (answeredCount >= totalQuestions)
+            {
+                quiz.IsCompleted = true;
+                await context.SaveChangesAsync();
+                return Ok("Quiz marked as completed.");
+            }
+            else
+            {
+                return BadRequest("Quiz not fully answered.");
+            }
         }
-        [Authorize]
+
         [HttpPut("Update-Progress/{id:int}")]
         public async Task<IActionResult> UpdateProgress([FromRoute] int id,  CancellationToken cancellationToken = default)
         {
