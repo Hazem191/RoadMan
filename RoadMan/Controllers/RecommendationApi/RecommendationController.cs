@@ -303,78 +303,103 @@ namespace RoadMan.Controllers.RecommentationApi
         [HttpPost("lessons/{lessonId}/complete")]
         public IActionResult CompleteLesson(int lessonId)
         {
-            var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
-
-            // 1. سجل إن الدرس اتكمّل
-            var existing = context.UserLessonProgress
-                .FirstOrDefault(p => p.UserId == userId && p.LessonId == lessonId);
-
-            if (existing == null)
+            try
             {
-                context.UserLessonProgress.Add(new UserLessonProgress
+                logger.LogInformation("{Context}:: ", nameof(CompleteLesson));
+
+                var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+                // 1. سجل إن الدرس اتكمّل
+                var existing = context.UserLessonProgress
+                    .FirstOrDefault(p => p.UserId == userId && p.LessonId == lessonId);
+
+                if (existing == null)
                 {
-                    UserId = userId,
-                    LessonId = lessonId,
-                    IsCompleted = true
-                });
+                    context.UserLessonProgress.Add(new UserLessonProgress
+                    {
+                        UserId = userId,
+                        LessonId = lessonId,
+                        IsCompleted = true
+                    });
+                }
+                else
+                {
+                    existing.IsCompleted = true;
+                }
+
+                context.SaveChanges();
+
+                // 2. هنا تحسب ProgressStatus من جديد
+                var userRecommendationResources = context.UserRecommendationResources
+                    .Include(r => r.TrackResource).ThenInclude(tr => tr.Lessons)
+                    .Where(r => r.UserRecommendation.UserId == userId)
+                    .ToList();
+
+                var userLessonProgress = context.UserLessonProgress
+                    .Where(p => p.UserId == userId && p.IsCompleted)
+                    .ToList();
+
+                foreach (var recommendationResource in userRecommendationResources)
+                {
+                    var totalLessons = recommendationResource.TrackResource.Lessons.Count;
+                    var completedLessons = recommendationResource.TrackResource.Lessons
+                        .Count(lesson => userLessonProgress.Any(p => p.LessonId == lesson.Id));
+
+                    recommendationResource.ProgressStatus = totalLessons > 0
+                        ? (int)Math.Round((double)completedLessons / totalLessons * 100)
+                        : 0;
+                }
+
+                context.SaveChanges();
+
+                return Ok(new { message = "Lesson marked as completed and progress updated." });
+
             }
-            else
+            catch (Exception ex)
             {
-                existing.IsCompleted = true;
+                logger.LogError(ex, "{Context} Error", nameof(CompleteLesson));
+
+                return BadRequest(ex.Message);
             }
 
-            context.SaveChanges();
-
-            // 2. هنا تحسب ProgressStatus من جديد
-            var userRecommendationResources = context.UserRecommendationResources
-                .Include(r => r.TrackResource).ThenInclude(tr => tr.Lessons)
-                .Where(r => r.UserRecommendation.UserId == userId)
-                .ToList();
-
-            var userLessonProgress = context.UserLessonProgress
-                .Where(p => p.UserId == userId && p.IsCompleted)
-                .ToList();
-
-            foreach (var recommendationResource in userRecommendationResources)
-            {
-                var totalLessons = recommendationResource.TrackResource.Lessons.Count;
-                var completedLessons = recommendationResource.TrackResource.Lessons
-                    .Count(lesson => userLessonProgress.Any(p => p.LessonId == lesson.Id));
-
-                recommendationResource.ProgressStatus = totalLessons > 0
-                    ? (int)Math.Round((double)completedLessons / totalLessons * 100)
-                    : 0;
-            }
-
-            context.SaveChanges();
-
-            return Ok(new { message = "Lesson marked as completed and progress updated." });
         }
-
 
         [Authorize]
         [HttpPost("Quiz/{quizId}/Complete")]
         public async Task<IActionResult> CompleteQuiz([FromRoute] int quizId, [FromQuery] int answeredCount)
         {
-            var quiz = await context.Quizzes
-                .Include(q => q.Questions)
-                .FirstOrDefaultAsync(q => q.Id == quizId);
-
-            if (quiz == null)
-                return NotFound("Quiz not found.");
-
-            int totalQuestions = quiz.Questions.Count;
-
-            if (answeredCount >= totalQuestions)
+            try
             {
-                quiz.IsCompleted = true;
-                await context.SaveChangesAsync();
-                return Ok("Quiz marked as completed.");
+                logger.LogInformation("{Context}:: ", nameof(CompleteQuiz));
+
+                var quiz = await context.Quizzes
+               .Include(q => q.Questions)
+               .FirstOrDefaultAsync(q => q.Id == quizId);
+
+                if (quiz == null)
+                    return NotFound("Quiz not found.");
+
+                int totalQuestions = quiz.Questions.Count;
+
+                if (answeredCount >= totalQuestions)
+                {
+                    quiz.IsCompleted = true;
+                    await context.SaveChangesAsync();
+                    return Ok(true);
+                }
+                else
+                {
+                    return Ok(false);
+                }
             }
-            else
+            catch (Exception ex)
             {
-                return BadRequest("Quiz not fully answered.");
+                logger.LogError(ex, "{Context} Error", nameof(CompleteQuiz));
+
+
+                return BadRequest(ex.Message);
             }
+           
         }
 
         [HttpPut("Update-Progress/{id:int}")]
