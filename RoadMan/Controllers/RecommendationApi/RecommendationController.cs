@@ -364,6 +364,35 @@ namespace RoadMan.Controllers.RecommentationApi
 
         }
 
+        //[Authorize]
+        //[HttpGet("User/Lessons/Completed")]
+        //public IActionResult GetCompletedLessons()
+        //{
+        //    // Get current logged-in user's ID
+        //    var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        //    if (string.IsNullOrEmpty(userId))
+        //        return Unauthorized();
+
+        //    int parsedUserId = int.Parse(userId);
+
+        //    // Query completed lessons
+        //    var completedLessons = context.UserLessonProgress
+        //        .Where(lp => lp.UserId == parsedUserId && lp.IsCompleted)
+        //        .Include(lp => lp.Lesson)
+        //        .Select(lp => new
+        //        {
+        //            LessonId = lp.Lesson.Id,
+        //            Title = lp.Lesson.Title,
+        //            Url = lp.Lesson.Url,
+        //            EstimatedDuration = lp.Lesson.EstimatedDuration,
+        //            IsCompleted = lp.IsCompleted
+        //        })
+        //        .ToList();
+
+        //    return Ok(completedLessons);
+        //}
+
         [Authorize]
         [HttpPost("Quiz/{quizId}/Complete")]
         public async Task<IActionResult> CompleteQuiz([FromRoute] int quizId, [FromQuery] int answeredCount)
