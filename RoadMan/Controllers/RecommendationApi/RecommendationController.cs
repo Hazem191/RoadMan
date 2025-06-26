@@ -352,7 +352,7 @@ namespace RoadMan.Controllers.RecommentationApi
 
                 context.SaveChanges();
 
-                return Ok(new { message = "Lesson marked as completed and progress updated." });
+                return Ok(new {message = "Lesson marked as completed and progress updated." });
 
             }
             catch (Exception ex)
@@ -364,34 +364,97 @@ namespace RoadMan.Controllers.RecommentationApi
 
         }
 
-        //[Authorize]
-        //[HttpGet("User/Lessons/Completed")]
-        //public IActionResult GetCompletedLessons()
-        //{
-        //    // Get current logged-in user's ID
-        //    var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        [Authorize]
+        [HttpGet("User/Lessons/Completed")]
+        public IActionResult GetAllCompletedLessons()
+        {
+            // Get current logged-in user's ID
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-        //    if (string.IsNullOrEmpty(userId))
-        //        return Unauthorized();
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized();
 
-        //    int parsedUserId = int.Parse(userId);
+            int parsedUserId = int.Parse(userId);
 
-        //    // Query completed lessons
-        //    var completedLessons = context.UserLessonProgress
-        //        .Where(lp => lp.UserId == parsedUserId && lp.IsCompleted)
-        //        .Include(lp => lp.Lesson)
-        //        .Select(lp => new
-        //        {
-        //            LessonId = lp.Lesson.Id,
-        //            Title = lp.Lesson.Title,
-        //            Url = lp.Lesson.Url,
-        //            EstimatedDuration = lp.Lesson.EstimatedDuration,
-        //            IsCompleted = lp.IsCompleted
-        //        })
-        //        .ToList();
+            // Query completed lessons
+            var completedLessons = context.UserLessonProgress
+                .Where(lp => lp.UserId == parsedUserId && lp.IsCompleted)
+                .Include(lp => lp.Lesson)
+                .Select(lp => new
+                {
+                    LessonId = lp.Lesson.Id,
+                    Title = lp.Lesson.Title,
+                    Url = lp.Lesson.Url,
+                    EstimatedDuration = lp.Lesson.EstimatedDuration,
+                    IsCompleted = lp.IsCompleted
+                })
+                .ToList();
 
-        //    return Ok(completedLessons);
-        //}
+            return Ok(completedLessons);
+        }
+
+        [Authorize]
+        [HttpGet("lessons/{lessonId}/is-completed")]
+        public IActionResult IsLessonCompleted(int lessonId)
+        {
+            try
+            {
+                var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+                var isCompleted = context.UserLessonProgress
+                    .Any(p => p.UserId == userId && p.LessonId == lessonId && p.IsCompleted);
+
+                return Ok(new { lessonId, isCompleted });
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "{Context} Error", nameof(IsLessonCompleted));
+                return StatusCode(500, "An error occurred while checking lesson status.");
+            }
+        }
+
+        [Authorize]
+        [HttpGet("lessons/completed-by-level/{levelId}")]
+        public IActionResult GetCompletedLessonsByLevel(int levelId)
+        {
+            try
+            {
+                var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+                var lessons = context.UserRecommendationResources
+                    .Include(ur => ur.TrackResource)
+                        .ThenInclude(tr => tr.Lessons)
+                    .Where(ur => ur.Id == levelId && ur.UserRecommendation.UserId == userId)
+                    .SelectMany(ur => ur.TrackResource.Lessons)
+                    .ToList();
+
+                var completedLessonIds = context.UserLessonProgress
+                    .Where(p => p.UserId == userId && p.IsCompleted)
+                    .Select(p => p.LessonId)
+                    .ToList();
+
+                var completedLessons = lessons
+                    .Where(l => completedLessonIds.Contains(l.Id))
+                    .Select(l => new
+                    {
+                        l.Id,
+                        l.Title,
+                        l.Url,
+                        l.EstimatedDuration
+                    })
+                    .ToList();
+
+                return Ok(completedLessons);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error occurred in GetCompletedLessonsByLevel");
+                return StatusCode(500, "An error occurred while fetching completed lessons.");
+            }
+        }
+
+
+
 
         [Authorize]
         [HttpPost("Quiz/{quizId}/Complete")]
@@ -431,52 +494,76 @@ namespace RoadMan.Controllers.RecommentationApi
            
         }
 
-        [HttpPut("Update-Progress/{id:int}")]
-        public async Task<IActionResult> UpdateProgress([FromRoute] int id,  CancellationToken cancellationToken = default)
+        [Authorize]
+        [HttpGet("IsQuiz/{quizId}/Completed")]
+        public async Task<IActionResult> IsQuizCompleted([FromRoute] int quizId)
         {
             try
             {
-                logger.LogInformation("{Context}:: ", nameof(UpdateProgress));
+                logger.LogInformation("{Context}:: ", nameof(IsQuizCompleted));
 
-                var user = await GetUserAsync();
+                var quiz = await context.Quizzes
+                    .FirstOrDefaultAsync(q => q.Id == quizId);
 
-                var userRecommendationResource = await context.UserRecommendationResources
-                           .Include(urr => urr.UserRecommendation)
-                            .Include(urr => urr.TrackResource)
-                                .ThenInclude(tr => tr.Lessons)
-                            .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+                if (quiz == null)
+                    return NotFound("Quiz not found.");
 
-                ArgumentNullException.ThrowIfNull(userRecommendationResource);
-
-                if (userRecommendationResource.UserRecommendation.UserId != user.UserID)
-                    throw new Exception("Unathorized User");
-
-                // Get all lesson IDs for this TrackResource
-                var lessonIds = userRecommendationResource.TrackResource.Lessons.Select(l => l.Id).ToList();
-
-                // Get count of completed lessons for this user
-                var completedLessonsCount = await context.UserLessonProgress
-                    .Where(p => p.UserId == user.UserID && lessonIds.Contains(p.LessonId) && p.IsCompleted)
-                    .CountAsync(cancellationToken);
-
-                var totalLessons = lessonIds.Count;
-
-                var progress = totalLessons > 0
-                    ? (int)Math.Round((double)completedLessonsCount / totalLessons * 100)
-                    : 0;
-                userRecommendationResource.ProgressStatus = progress;
-
-                await context.SaveChangesAsync(cancellationToken);
-
-                return Ok();
+                return Ok(quiz.IsCompleted);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "{Context} Error", nameof(UpdateProgress));
-
+                logger.LogError(ex, "{Context} Error", nameof(IsQuizCompleted));
                 return BadRequest(ex.Message);
             }
         }
+
+
+        //[HttpPut("Update-Progress/{id:int}")]
+        //public async Task<IActionResult> UpdateProgress([FromRoute] int id,  CancellationToken cancellationToken = default)
+        //{
+        //    try
+        //    {
+        //        logger.LogInformation("{Context}:: ", nameof(UpdateProgress));
+
+        //        var user = await GetUserAsync();
+
+        //        var userRecommendationResource = await context.UserRecommendationResources
+        //                   .Include(urr => urr.UserRecommendation)
+        //                    .Include(urr => urr.TrackResource)
+        //                        .ThenInclude(tr => tr.Lessons)
+        //                    .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+
+        //        ArgumentNullException.ThrowIfNull(userRecommendationResource);
+
+        //        if (userRecommendationResource.UserRecommendation.UserId != user.UserID)
+        //            throw new Exception("Unathorized User");
+
+        //        // Get all lesson IDs for this TrackResource
+        //        var lessonIds = userRecommendationResource.TrackResource.Lessons.Select(l => l.Id).ToList();
+
+        //        // Get count of completed lessons for this user
+        //        var completedLessonsCount = await context.UserLessonProgress
+        //            .Where(p => p.UserId == user.UserID && lessonIds.Contains(p.LessonId) && p.IsCompleted)
+        //            .CountAsync(cancellationToken);
+
+        //        var totalLessons = lessonIds.Count;
+
+        //        var progress = totalLessons > 0
+        //            ? (int)Math.Round((double)completedLessonsCount / totalLessons * 100)
+        //            : 0;
+        //        userRecommendationResource.ProgressStatus = progress;
+
+        //        await context.SaveChangesAsync(cancellationToken);
+
+        //        return Ok();
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        logger.LogError(ex, "{Context} Error", nameof(UpdateProgress));
+
+        //        return BadRequest(ex.Message);
+        //    }
+        //}
 
         [Authorize]
         [HttpGet("LearningPath/ProgressSummary")]

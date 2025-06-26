@@ -255,4 +255,6 @@ RecurringJob.AddOrUpdate(
 
 #endregion Hangfire Jobs
 
+app.UseStaticFiles();
+
 app.Run();

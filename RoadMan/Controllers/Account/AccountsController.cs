@@ -190,43 +190,90 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
 
     [Authorize]
     [HttpPut("update-profile")]
-    public async Task<IActionResult> UpdateProfile(UpdateProfileDto model)
+    public async Task<IActionResult> UpdateProfile(
+    [FromForm] UpdateProfileDto model,
+    IFormFile? photo)
     {
         try
         {
-            logger.LogInformation("{Context}:: Init : {@Params}", nameof(UpdateProfile), model);
+            logger.LogInformation("{Context}::  ", nameof(UpdateProfile));
 
+            // استخراج userId من التوكن
             var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(userIdClaim))
-            {
-                return BadRequest("User ID claim is missing.");
-            }
-
-            if (!int.TryParse(userIdClaim, out var userId))
+            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out var userId))
             {
                 return BadRequest("Invalid User ID.");
             }
 
             var user = await context.Users.FindAsync(userId);
             if (user == null)
-                return NotFound("User not found");
+            {
+                return NotFound("User not found.");
+            }
 
+            // تحديث البيانات الأساسية
             user.Name = model.Name;
-            user.Photo = model.Photo;
             user.DateOfBirth = model.DateOfBirth;
 
-            context.Users.Update(user);
+            // معالجة الصورة (لو موجودة)
+            if (photo != null && photo.Length > 0)
+            {
+                // التحقق من النوع
+                if (!photo.ContentType.StartsWith("image/"))
+                {
+                    return BadRequest("File is not a valid image.");
+                }
+
+                // التحقق من الامتداد
+                var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
+                var extension = Path.GetExtension(photo.FileName).ToLowerInvariant();
+
+                if (!allowedExtensions.Contains(extension))
+                {
+                    return BadRequest("Only jpg, jpeg, png, gif, and webp files are allowed.");
+                }
+
+                // التحقق من الحجم
+                const long maxFileSize = 2 * 1024 * 1024; // 2MB
+                if (photo.Length > maxFileSize)
+                {
+                    return BadRequest("Image must not exceed 2MB.");
+                }
+
+                // تجهيز المسار
+                var fileName = $"user_{user.UserID}_{DateTime.UtcNow.Ticks}{extension}";
+                var folderPath = Path.Combine("wwwroot", "uploads", "users");
+                var fullPath = Path.Combine(folderPath, fileName);
+
+                // إنشاء المجلد لو مش موجود
+                if (!Directory.Exists(folderPath))
+                    Directory.CreateDirectory(folderPath);
+
+                // حفظ الصورة
+                using var stream = new FileStream(fullPath, FileMode.Create);
+                await photo.CopyToAsync(stream);
+
+                // حفظ المسار في قاعدة البيانات
+                user.Photo = $"/uploads/users/{fileName}";
+            }
+
             await context.SaveChangesAsync();
 
-            return Ok("Profile updated successfully");
+            return Ok(new
+            {
+                user.Name,
+                user.Photo,
+                user.DateOfBirth
+            });
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "{Context}:: Error", nameof(UpdateProfile));
-
-            return BadRequest(ex.Message);
+            logger.LogError(ex, "Error in UpdateProfile");
+            return StatusCode(500, "An unexpected error occurred.");
         }
     }
+
+
 
     [HttpPost("refresh-token")]
     [AllowAnonymous]
