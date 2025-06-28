@@ -21,33 +21,58 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
     #region Regular Authentication
 
     [Authorize]
-    [HttpGet ("GetUserInfomation")]
-    [ProducesResponseType(typeof(UserInfoDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult> GetCurrentUser()
+    [HttpGet("get-user-info")]
+    public async Task<IActionResult> GetUserInformation()
     {
-        // الحصول على معرف المستخدم من الـ claim
-        // البحث عن المستخدم في قاعدة البيانات
-        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-
-        // البحث عن المستخدم في قاعدة البيانات
-        var user = await context.Users.FindAsync(userId);
-
-        if (user == null)
-            return BadRequest("User not found");
-
-        // تحويل User إلى UserDto يدويًا
-        var userDto = new UserInfoDto
+        try
         {
-            UserID = user.UserID,
-            Name = user.Name,
-            Email = user.Email,
-            Photo = user.Photo,
-            DateOfBirth = user.DateOfBirth,
-        };
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out var userId))
+            {
+                return BadRequest("Invalid User ID.");
+            }
 
-        return Ok(userDto);
+            var user = await context.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return NotFound("User not found.");
+            }
+
+            string? base64Image = null;
+
+            if (!string.IsNullOrEmpty(user.Photo))
+            {
+                var fullPath = Path.Combine(Directory.GetCurrentDirectory(), user.Photo!);
+
+                if (!System.IO.File.Exists(fullPath))
+                {
+                    fullPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", user.Photo!);
+                }
+                if (System.IO.File.Exists(fullPath))
+                {
+                    var bytes = await System.IO.File.ReadAllBytesAsync(fullPath);
+                    var extension = Path.GetExtension(user.Photo).ToLowerInvariant().Replace(".", "");
+                    base64Image = $"data:image/{extension};base64,{Convert.ToBase64String(bytes)}";
+                }
+            }
+
+            var response = new UserInfoDto
+            {
+                UserID=user.UserID,
+                Name = user.Name,
+                Email=user.Email,
+                Photo = string.IsNullOrEmpty(user.Photo) ? null : $"{Request.Scheme}://{Request.Host}/{user.Photo}",
+                PhotoBase64 = base64Image,
+                DateOfBirth = user.DateOfBirth
+            };
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error in GetUserInformation");
+            return StatusCode(500, "An unexpected error occurred.");
+        }
     }
 
 
@@ -191,12 +216,12 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
     [Authorize]
     [HttpPut("update-profile")]
     public async Task<IActionResult> UpdateProfile(
-    [FromForm] UpdateProfileDto model,
-    IFormFile? photo)
+  [FromForm] UpdateProfileDto model,
+  IFormFile? photo)
     {
         try
         {
-            logger.LogInformation("{Context}::  ", nameof(UpdateProfile));
+            logger.LogInformation("{Context}:: UpdateProfile started with data: {@Model}", nameof(UpdateProfile), model);
 
             // استخراج userId من التوكن
             var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -215,29 +240,36 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
             user.Name = model.Name;
             user.DateOfBirth = model.DateOfBirth;
 
+            string? base64Image = null;
+            string? imageUrl = null;
+
             // معالجة الصورة (لو موجودة)
             if (photo != null && photo.Length > 0)
             {
                 // التحقق من النوع
                 if (!photo.ContentType.StartsWith("image/"))
-                {
                     return BadRequest("File is not a valid image.");
-                }
 
                 // التحقق من الامتداد
                 var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
                 var extension = Path.GetExtension(photo.FileName).ToLowerInvariant();
 
                 if (!allowedExtensions.Contains(extension))
-                {
                     return BadRequest("Only jpg, jpeg, png, gif, and webp files are allowed.");
-                }
 
                 // التحقق من الحجم
                 const long maxFileSize = 2 * 1024 * 1024; // 2MB
                 if (photo.Length > maxFileSize)
-                {
                     return BadRequest("Image must not exceed 2MB.");
+
+                // حذف الصورة القديمة إن وجدت
+                if (!string.IsNullOrEmpty(user.Photo))
+                {
+                    var oldPath = Path.Combine("wwwroot", user.Photo.TrimStart('/'));
+                    if (System.IO.File.Exists(oldPath))
+                    {
+                        System.IO.File.Delete(oldPath);
+                    }
                 }
 
                 // تجهيز المسار
@@ -250,11 +282,21 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
                     Directory.CreateDirectory(folderPath);
 
                 // حفظ الصورة
-                using var stream = new FileStream(fullPath, FileMode.Create);
-                await photo.CopyToAsync(stream);
+                using (var stream = new FileStream(fullPath, FileMode.Create))
+                {
+                    await photo.CopyToAsync(stream);
+                }
 
-                // حفظ المسار في قاعدة البيانات
-                user.Photo = $"/uploads/users/{fileName}";
+                // تحويل الصورة لـ base64
+                byte[] imageBytes = await System.IO.File.ReadAllBytesAsync(fullPath);
+                base64Image = $"data:{photo.ContentType};base64,{Convert.ToBase64String(imageBytes)}";
+
+                // حفظ المسار النسبي في الداتا بيز
+                user.Photo = $"uploads/users/{fileName}";
+
+                // إعداد الرابط الكامل للصورة
+                var baseUrl = $"{Request.Scheme}://{Request.Host}";
+                imageUrl = $"{baseUrl}/{user.Photo}";
             }
 
             await context.SaveChangesAsync();
@@ -262,8 +304,9 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
             return Ok(new
             {
                 user.Name,
-                user.Photo,
-                user.DateOfBirth
+                PhotoUrl = imageUrl ?? $"{Request.Scheme}://{Request.Host}/{user.Photo}",
+                Base64 = base64Image,
+                DateOfBirth = user.DateOfBirth?.ToString("yyyy-MM-dd")
             });
         }
         catch (Exception ex)
@@ -272,6 +315,7 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
             return StatusCode(500, "An unexpected error occurred.");
         }
     }
+
 
 
 
