@@ -75,7 +75,6 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
         }
     }
 
-
     [HttpPost("register")]
     [AllowAnonymous]
     public async Task<IActionResult> Register([FromBody] RegisterPostDto model)
@@ -103,18 +102,33 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
             await context.SaveChangesAsync();
 
             var client = new MailjetClient(configuration["Mailjet:ApiKey"], configuration["Mailjet:ApiSecret"]);
+
             var email = new TransactionalEmailBuilder()
-                   .WithFrom(new SendContact("hazem.aldriny@gmail.com"))
-                   .WithTo(new SendContact(model.Email))
-                   .WithSubject("Verify your email")
-                   .WithHtmlPart($"Please use this OTP: '{otp}' to verify your email.")
-                   .Build();
+                .WithTemplateId(7144768)
+                .WithFrom(new SendContact("hazem.aldriny@gmail.com", "RoadMan App"))
+                .WithTo(new SendContact(model.Email, model.Name))
+                .WithTemplateLanguage(true)
+                .WithSubject("Verify your email")
+                .WithVariables(new Dictionary<string, object>
+                {
+                     { "name", model.Name },
+                     { "otp", otp }
+                })
+                .Build();
 
             var response = await client.SendTransactionalEmailAsync(email);
-            if (response.Messages.Length == 0 || response.Messages.All(c => c.Status != "success"))
-                return BadRequest("Failed to send verification email");
 
-            return Ok("Registration successful. Please check your emails for a message with your code to verify your account. Your code is 6 numbers long..");
+            if (response.Messages.Length == 0 || response.Messages.All(m => m.Status != "success"))
+            {
+                var error = response.Messages.FirstOrDefault()?.Errors?.FirstOrDefault()?.ErrorMessage ?? "Unknown Mailjet error";
+                logger.LogError("Mailjet Error: {Error}", error); 
+                return BadRequest($"Failed to send verification email: {error}");
+            }
+
+
+            return Ok("Registration successful. Please check your email to verify your account. Your code is 6 numbers long..");
+
+
         }
         catch (Exception ex)
         {
@@ -401,7 +415,10 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
 
             var user = await context.Users.SingleOrDefaultAsync(u => u.Email == model.Email);
             if (user == null)
-                return BadRequest("User not found");
+            {
+                logger.LogWarning("{Context}:: User not found with email: {Email}", nameof(ForgotPassword), model.Email);
+                return BadRequest("No user associated with this email.");
+            }
 
             var otp = RandomNumberGenerator.GetInt32(1000000).ToString("D6");
 
@@ -411,29 +428,37 @@ public class AccountsController(ApplicationDbContext context, IConfiguration con
 
             var client = new MailjetClient(configuration["Mailjet:ApiKey"], configuration["Mailjet:ApiSecret"]);
 
-            // construct your email with builder
             var email = new TransactionalEmailBuilder()
-                   .WithFrom(new SendContact("hazem.aldriny@gmail.com"))
-                   .WithTo(new SendContact(model.Email))
-                   .WithSubject("Password Reset OTP")
-                   .WithHtmlPart($"Please use this OTP: '{otp}' To reset your password")
-                   .Build();
+                .WithTemplateId(7144858) // ✅ Template ID for reset password
+                .WithFrom(new SendContact("hazem.aldriny@gmail.com", "RoadMan App"))
+                .WithTo(new SendContact(user.Email, user.Name ?? "User"))
+                .WithTemplateLanguage(true)
+                .WithSubject("Reset Your Password")
+                .WithVariables(new Dictionary<string, object>
+                {
+                { "name", user.Name ?? "User" },
+                { "otp", otp }
+                })
+                .Build();
 
-            // invoke API to send email
             var response = await client.SendTransactionalEmailAsync(email);
 
             if (response.Messages.Length == 0 || response.Messages.All(c => c.Status != "success"))
-                return BadRequest("Mail Error");
+            {
+                var errorMsg = response.Messages.FirstOrDefault()?.Errors?.FirstOrDefault()?.ErrorMessage ?? "Unknown error";
+                logger.LogError("Failed to send reset email: {Error}", errorMsg);
+                return BadRequest("Failed to send reset email.");
+            }
 
-            return Ok("Reest mail sent Successfully");
+            return Ok("Password reset code sent to your email.");
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "{Context}:: Error", nameof(ForgotPassword));
-
-            return BadRequest(ex.Message);
+            return BadRequest("Something went wrong. Please try again.");
         }
     }
+
 
     [HttpPost("verify-otp")]
     [AllowAnonymous]
