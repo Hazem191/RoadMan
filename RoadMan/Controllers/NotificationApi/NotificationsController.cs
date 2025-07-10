@@ -142,6 +142,60 @@ namespace RoadMan.Controllers.NotificationApi
             }
         }
 
+        [Authorize]
+        [HttpDelete("Delete-All-Notifications")]
+        public async Task<IActionResult> DeleteAllNotifications(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                logger.LogInformation("{Context}", nameof(DeleteAllNotifications));
+
+                var user = await GetUserAsync();
+
+                var notifications = context.UserNotifications.Where(n => n.UserId == user.UserID);
+
+                context.UserNotifications.RemoveRange(notifications);
+                await context.SaveChangesAsync(cancellationToken);
+
+                return Ok(new { Message = "All notifications deleted successfully." });
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "{Context}:: Error", nameof(DeleteAllNotifications));
+                return BadRequest("An error occurred while deleting notifications.");
+            }
+        }
+
+        [Authorize]
+        [HttpDelete("Notification/{id}")]
+        public async Task<IActionResult> DeleteNotificationById(int id, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                logger.LogInformation("{Context} with Id: {Id}", nameof(DeleteNotificationById), id);
+
+                var user = await GetUserAsync();
+
+                var notification = await context.UserNotifications
+                    .FirstOrDefaultAsync(n => n.Id == id && n.UserId == user.UserID, cancellationToken);
+
+                if (notification == null)
+                    return NotFound("Notification not found.");
+
+                context.UserNotifications.Remove(notification);
+                await context.SaveChangesAsync(cancellationToken);
+
+                return Ok(new { Message = "Notification deleted successfully." });
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "{Context}:: Error", nameof(DeleteNotificationById));
+                return BadRequest("An error occurred while deleting the notification.");
+            }
+        }
+
+
+
         private async Task<User> GetUserAsync()
         {
             var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
