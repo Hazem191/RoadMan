@@ -158,6 +158,7 @@ namespace RoadMan.Models
         public DbSet<User> Users { get; set; }
         public DbSet<Job> Jobs { get; set; }
         public DbSet<JobResource> JobResources { get; set; }
+        public DbSet<FavoriteJob> FavoriteJobs { get; set; }
         public DbSet<Track> Tracks { get; set; }
         public DbSet<TrackResource> TrackResources { get; set; }
         public DbSet<Questionnaire> Questionnaires { get; set; }

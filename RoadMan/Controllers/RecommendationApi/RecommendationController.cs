@@ -1,5 +1,6 @@
 ﻿using Mailjet.Client.Resources;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json;
@@ -9,6 +10,7 @@ using RoadMan.Dtos.Recommendations;
 using RoadMan.Dtos.Recommendations.Response;
 using RoadMan.Dtos.Recommentations;
 using RoadMan.Models;
+using RoadMan.Models.JobsModel;
 using RoadMan.Models.Questionnaires;
 using RoadMan.Models.RecommendationModel;
 using RoadMan.Models.RecommendationModel.Quizzes;
@@ -330,6 +332,86 @@ namespace RoadMan.Controllers.RecommentationApi
                 logger.LogError(ex, "{Context} Error", nameof(GetRecentJobs));
 
                 return BadRequest(ex.Message);
+            }
+        }
+        [Authorize]
+        [HttpPost("Jobs/{jobId}/favorite")]
+        public async Task<IActionResult> AddJobToFavorites(int jobId)
+        {
+            var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+            var exists = await context.FavoriteJobs
+                .AnyAsync(f => f.UserId == userId && f.JobId == jobId);
+
+            if (exists)
+                return BadRequest("Job already marked as favorite.");
+
+            var favorite = new FavoriteJob
+            {
+                UserId = userId,
+                JobId = jobId,
+                CreatedAt = DateTime.Now
+            };
+
+            context.FavoriteJobs.Add(favorite);
+            await context.SaveChangesAsync();
+
+            return Ok("Job added to favorites.");
+        }
+
+        [Authorize]
+        [HttpGet("Jobs/favorites")]
+        public async Task<IActionResult> GetFavoriteJobs()
+        {
+            var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+            var favoriteJobs = await context.FavoriteJobs
+               .Where(f => f.UserId == userId)
+               .Include(f => f.JobResource)
+               .ThenInclude(jr => jr.Job)
+               .Select(f => new
+               {
+                   jobTitle = f.JobResource.Job.Title,
+                   f.JobResource.JobResourceId,
+                   f.JobResource.Level,
+                   f.JobResource.Language,
+                   f.JobResource.Url,
+                   f.JobResource.Salary,
+                   f.JobResource.Location,
+                   f.JobResource.Company,
+                   f.JobResource.WorkModel,
+                   f.JobResource.JobResponsibilities,
+                   f.JobResource.JobDetails,
+                   f.JobResource.JobType,
+                   f.JobResource.JobId,
+               })
+                 .ToListAsync();
+
+            return Ok(favoriteJobs);
+        }
+        [Authorize]
+        [HttpDelete("FavoriteJob/{jobId}")]
+        public async Task<IActionResult> RemoveFavoriteJob(int jobId)
+        {
+            try
+            {
+                var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+                var favorite = await context.FavoriteJobs
+                    .FirstOrDefaultAsync(f => f.UserId == userId && f.JobId == jobId);
+
+                if (favorite == null)
+                    return NotFound("Favorite job not found.");
+
+                context.FavoriteJobs.Remove(favorite);
+                await context.SaveChangesAsync();
+
+                return Ok("Job removed from favorites.");
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "{Context} Error", nameof(RemoveFavoriteJob));
+                return BadRequest("An error occurred while removing favorite job.");
             }
         }
 

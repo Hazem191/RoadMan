@@ -18,9 +18,6 @@ namespace RoadMan.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasAnnotation("ProductVersion", "9.0.1")
-                .HasAnnotation("Proxies:ChangeTracking", false)
-                .HasAnnotation("Proxies:CheckEquality", false)
-                .HasAnnotation("Proxies:LazyLoading", true)
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -50,6 +47,32 @@ namespace RoadMan.Migrations
                     b.HasKey("AdminID");
 
                     b.ToTable("Admins");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.JobsModel.FavoriteJob", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("JobId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("FavoriteJobs");
                 });
 
             modelBuilder.Entity("RoadMan.Models.JobsModel.Job", b =>
@@ -639,6 +662,25 @@ namespace RoadMan.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("RoadMan.Models.JobsModel.FavoriteJob", b =>
+                {
+                    b.HasOne("RoadMan.Models.JobsModel.JobResource", "JobResource")
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("JobResource");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("RoadMan.Models.JobsModel.Job", b =>
