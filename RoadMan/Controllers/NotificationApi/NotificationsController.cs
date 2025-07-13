@@ -14,7 +14,7 @@ namespace RoadMan.Controllers.NotificationApi
     public class NotificationsController(ApplicationDbContext context, ILogger<NotificationsController> logger) : ControllerBase
     {
         [Authorize]
-        [HttpGet("notifications")]
+        [HttpGet("Sort-Notifications-BySize")]
         [ProducesResponseType(typeof(IEnumerable<NotificationDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]

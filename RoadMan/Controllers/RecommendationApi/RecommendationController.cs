@@ -96,12 +96,20 @@ namespace RoadMan.Controllers.RecommentationApi
 
                 var recommendations = context.UserRecommendations
                     .Include(r => r.Track)
+                    .Include(r => r.UserRecommendationResources )
+                    .ThenInclude(rr=> rr.TrackResource)
                     .Where(r => r.UserId == userId)
                     .Select(r => new
                     {
                         field = r.Track.Name,
                         level = r.Level,
-                        purpose = r.IsSkill ? "Skill" : "Job"
+                        purpose = r.IsSkill ? "Skill" : "Job",
+                        language = r.UserRecommendationResources
+                            .Select(urr => urr.TrackResource.Language)
+                            .FirstOrDefault() ?? "Unknown",
+                        typeOfContent = r.UserRecommendationResources
+                            .Select(urr => urr.TrackResource.TypeOfContent)
+                            .FirstOrDefault() ?? "Unknown"
                     })
                     .ToList();
 
